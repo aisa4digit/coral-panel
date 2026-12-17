@@ -1,3 +1,4 @@
+const { t } = require('./i18n');
 'use strict';
 // Computer controls: sound, brightness, Wi-Fi, Bluetooth and power.
 // Commands run without a shell, and every value from the UI is validated here.
@@ -104,7 +105,7 @@ class LinuxControl {
   }
 
   async setSink(id) {
-    if (!device.parseSinks(await run('wpctl', ['status'])).some(s => s.id === id)) throw new Error('Sound output not found');
+    if (!device.parseSinks(await run('wpctl', ['status'])).some(s => s.id === id)) throw new Error(t('Sound output not found'));
     await run('wpctl', ['set-default', String(id)]);
   }
 
@@ -161,7 +162,7 @@ class LinuxControl {
   // The password goes through standard input so that it does not show up on the command line.
   async joinNetwork(ssid, password) {
     const found = (await this.networks()).find(n => n.ssid === ssid);
-    if (!found) throw new Error('Network not found');
+    if (!found) throw new Error(t('Network not found'));
     if (found.known && !password) await run('nmcli', ['connection', 'up', 'id', ssid], { timeout: 40000 });
     else if (!found.secure) await run('nmcli', ['device', 'wifi', 'connect', ssid], { timeout: 40000 });
     else await run('nmcli', ['--ask', 'device', 'wifi', 'connect', ssid], { timeout: 40000, input: `${password}\n` });
@@ -189,7 +190,7 @@ class LinuxControl {
   }
 
   async connectDevice(mac, on) {
-    if (!MAC.test(mac)) throw new Error('Invalid device');
+    if (!MAC.test(mac)) throw new Error(t('Invalid device'));
     if (!on) return run('bluetoothctl', ['disconnect', mac], { timeout: 15000 });
     const known = parseDevices(await run('bluetoothctl', ['devices', 'Paired'])).some(d => d.mac === mac);
     if (!known) {
@@ -200,7 +201,7 @@ class LinuxControl {
   }
 
   setProfile(profile) {
-    if (!PROFILES.includes(profile)) throw new Error('Invalid power mode');
+    if (!PROFILES.includes(profile)) throw new Error(t('Invalid power mode'));
     return run('powerprofilesctl', ['set', profile]);
   }
 
@@ -221,7 +222,7 @@ class LinuxControl {
         // If the user turned it off in the meantime, this is not an error.
         if (this.warm !== child) { resolve(); return; }
         this.warm = null;
-        reject(new Error('Night light could not be turned on for this screen'));
+        reject(new Error(t('Night light could not be turned on for this screen')));
       };
       child.once('error', fail);
       child.once('exit', fail);
@@ -229,7 +230,7 @@ class LinuxControl {
   }
 
   power(action) {
-    if (action !== 'reboot' && action !== 'poweroff') throw new Error('Invalid action');
+    if (action !== 'reboot' && action !== 'poweroff') throw new Error(t('Invalid action'));
     return run('systemctl', [action]);
   }
 
@@ -272,11 +273,11 @@ class FakeControl {
   constructor() {
     this.s = {
       volume: 45, muted: false, brightness: 70, battery: { level: 77, plugged: true },
-      wifi: { on: true, name: 'Home network', signal: 82 }, bluetooth: { on: true, name: 'Headphones' }, profile: 'balanced', warm: false,
+      wifi: { on: true, name: t('Home network'), signal: 82 }, bluetooth: { on: true, name: t('Headphones') }, profile: 'balanced', warm: false,
     };
     this.list = [
-      { mac: '00:00:00:00:00:01', name: 'Headphones', paired: true, connected: true },
-      { mac: '00:00:00:00:00:02', name: 'Living room speaker', paired: true, connected: false },
+      { mac: '00:00:00:00:00:01', name: t('Headphones'), paired: true, connected: true },
+      { mac: '00:00:00:00:00:02', name: t('Living room speaker'), paired: true, connected: false },
     ];
   }
 
@@ -284,8 +285,8 @@ class FakeControl {
   async info() {
     this.sink ??= 60;
     return {
-      os: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.0', model: 'Sample laptop', cpu: 'Intel Core i5-1135G7', cores: 8, memory: 8 * 1024 ** 3, address: '192.168.1.20', host: 'Coral', updates: 3, reboot: false, pointer: true,
-      sinks: [{ id: 60, name: 'Speaker' }, { id: 57, name: 'HDMI 1' }].map(s => ({ ...s, active: s.id === this.sink })),
+      os: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.0', model: t('Sample laptop'), cpu: 'Intel Core i5-1135G7', cores: 8, memory: 8 * 1024 ** 3, address: '192.168.1.20', host: 'Coral', updates: 3, reboot: false, pointer: true,
+      sinks: [{ id: 60, name: t('Speaker') }, { id: 57, name: 'HDMI 1' }].map(s => ({ ...s, active: s.id === this.sink })),
     };
   }
   async setSink(id) { this.sink = id; }
@@ -294,7 +295,7 @@ class FakeControl {
   async setMuted(on) { this.s.muted = on; }
   async setBrightness(v) { this.s.brightness = percent(v); }
   async setWifi(on) { this.s.wifi.on = on; }
-  async networks() { return [{ ssid: 'Home network', active: true, signal: 82, secure: true, known: true }, { ssid: 'Neighbor', active: false, signal: 40, secure: true, known: false }]; }
+  async networks() { return [{ ssid: t('Home network'), active: true, signal: 82, secure: true, known: true }, { ssid: t('Neighbor'), active: false, signal: 40, secure: true, known: false }]; }
   async joinNetwork(ssid) { this.s.wifi.name = ssid; }
   async setBluetooth(on) { this.s.bluetooth.on = on; }
   async devices() { return structuredClone(this.list); }

@@ -1,3 +1,4 @@
+const { t } = require('./i18n');
 'use strict';
 // System information, sound outputs and pointer settings. The window manager's settings file is written here.
 const fs = require('node:fs/promises');
@@ -9,7 +10,7 @@ function sinkName(raw) {
   const name = raw.replace(/^.*Audio Controller\s+/, '').trim();
   const screen = /^HDMI \/ DisplayPort (\d+) Output$/.exec(name);
   if (screen) return `HDMI ${screen[1]}`;
-  return /^Speaker\b/.test(name) ? 'Speaker' : /^Headphones?\b/.test(name) ? 'Headphones' : name;
+  return /^Speaker\b/.test(name) ? t('Speaker') : /^Headphones?\b/.test(name) ? t('Headphones') : name;
 }
 
 // The first "Sinks" section of wpctl status holds sound outputs, the second one belongs to video.

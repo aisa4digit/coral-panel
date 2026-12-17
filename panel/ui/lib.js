@@ -1,6 +1,24 @@
 import { html, render, useState, useEffect, useRef, useLayoutEffect } from '../node_modules/htm/preact/standalone.module.js';
 
+import { translate } from './i18n.mjs';
+
 export { html, render, useState, useEffect, useRef, useLayoutEffect };
+
+// ---------- language ----------
+// The language is kept in the browser as well, so tables built when a file loads are already in the right language.
+// Changing it in Settings reloads the screen.
+const LANGUAGE_KEY = 'coral-panel-language';
+const language = localStorage.getItem(LANGUAGE_KEY) === 'tr' ? 'tr' : 'en';
+const LOCALE = language === 'tr' ? 'tr-TR' : 'en-GB';
+document.documentElement.lang = language;
+export const t = (text, vars) => translate(language, text, vars);
+function follow(config) {
+  const wanted = config?.language === 'tr' ? 'tr' : 'en';
+  if (!config || wanted === language) return false;
+  localStorage.setItem(LANGUAGE_KEY, wanted);
+  location.reload();
+  return true;
+}
 
 // ---------- ortak durum ----------
 export const store = { state: { ready: false, stack: {}, toast: '' }, listeners: new Set() };
@@ -46,8 +64,9 @@ export const save = patch => call('saveConfig', patch);
 export async function boot() {
   // When opened in a browser, it connects to the panel over the network.
   if (!window.panel) await (await import('./remote.js')).connect();
-  window.panel.onState(patch => set(patch));
+  window.panel.onState(patch => { if (!follow(patch.config)) set(patch); });
   const initial = await window.panel.call('init');
+  if (follow(initial.value.config)) return;
   set({ ...initial.value, remote: Boolean(window.panel.remote), ready: true });
 }
 
@@ -103,13 +122,13 @@ export function applyPointer({ pointerStyle: style, pointerSize: size, accent })
 }
 
 // ---------- formats ----------
-const number = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const number = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const gb = bytes => `${bytes >= 100 * 1024 ** 3 ? Math.round(bytes / 1024 ** 3) : number.format(bytes / 1024 ** 3)} GB`;
-export const clock = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-export const longDate = at => new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-export const weekday = at => new Date(at).toLocaleDateString('en-GB', { weekday: 'short' });
+export const clock = at => new Date(at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+export const longDate = at => new Date(at).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+export const weekday = at => new Date(at).toLocaleDateString(LOCALE, { weekday: 'short' });
 
-export const count = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+export const count = (n, unit) => t(`{n} ${unit}${n === 1 ? '' : 's'}`, { n });
 
 export function length(ms) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -119,17 +138,23 @@ export function length(ms) {
 
 export function ago(at, now = Date.now()) {
   const minutes = Math.max(0, Math.floor((now - at) / 60000));
-  if (minutes < 1) return 'now';
-  if (minutes < 60) return `${minutes} min`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} hr`;
-  return minutes < 2880 ? 'yesterday' : `${Math.floor(minutes / 1440)} days`;
+  if (minutes < 1) return t('now');
+  if (minutes < 60) return t('{n} min', { n: minutes });
+  if (minutes < 1440) return t('{n} hr', { n: Math.floor(minutes / 60) });
+  return minutes < 2880 ? t('yesterday') : t('{n} days', { n: Math.floor(minutes / 1440) });
+}
+
+// Like ago(), but reads as a sentence: "14 min ago", "yesterday", "now".
+export function agoText(at, now = Date.now()) {
+  const minutes = Math.floor((now - at) / 60000);
+  return minutes < 1 || (minutes >= 1440 && minutes < 2880) ? ago(at, now) : t('{time} ago', { time: ago(at, now) });
 }
 
 export function dayLabel(at, now = Date.now()) {
   const start = t => new Date(t).setHours(0, 0, 0, 0);
   const days = Math.round((start(at) - start(now)) / 86400000);
-  if (days <= 0) return 'today';
-  return days === 1 ? 'tomorrow' : new Date(at).toLocaleDateString('en-GB', days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
+  if (days <= 0) return t('today');
+  return days === 1 ? t('tomorrow') : new Date(at).toLocaleDateString(LOCALE, days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
 }
 
 export function useNow(ms) {

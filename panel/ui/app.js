@@ -1,5 +1,5 @@
 import { watchFrames } from './beat.js';
-import { html, render, useState, useEffect, useRef, useLayoutEffect, useStore, store, set, call, boot, toast, watchActivity, applyAccent, applyPointer, watchesKick, Icon } from './lib.js';
+import { html, render, useState, useEffect, useRef, useLayoutEffect, useStore, store, set, call, boot, toast, watchActivity, applyAccent, applyPointer, watchesKick, Icon, t } from './lib.js';
 import { Pager, motion, stir, feel } from './motion.js';
 import { Backdrop, wakeScenes } from './scenes.js';
 import { LockLayer } from './lock.js';
@@ -173,10 +173,10 @@ function Toast() {
 
 function Nav({ pages, page }) {
   const { browser, remote } = useStore('browser');
-  return html`<nav class="nav" aria-label="Pages"><i class="mark" aria-hidden="true"></i>${pages.map((p, i) => {
+  return html`<nav class="nav" aria-label=${t('Pages')}><i class="mark" aria-hidden="true"></i>${pages.map((p, i) => {
     const running = p.type === 'browser' && browser.open;
-    return html`<div key=${p.id} class=${`tab ${p.id === page ? 'now' : ''}`}><button class="cut" aria-current=${p.id === page ? 'page' : undefined} onClick=${() => goTo(i)}>${p.name}</button>${running && html`<button class="icon quit" aria-label="Close the browser" onClick=${() => call('browserQuit')}><${Icon} name="close" size=${20} /></button>`}</div>`;
-  })}${remote && html`<button class="there" onClick=${() => call('goto', page)}><${Icon} name="screen" size=${22} />Show on Coral</button>`}<${Corner} /></nav>`;
+    return html`<div key=${p.id} class=${`tab ${p.id === page ? 'now' : ''}`}><button class="cut" aria-current=${p.id === page ? 'page' : undefined} onClick=${() => goTo(i)}>${t(p.name)}</button>${running && html`<button class="icon quit" aria-label=${t('Close the browser')} onClick=${() => call('browserQuit')}><${Icon} name="close" size=${20} /></button>`}</div>`;
+  })}${remote && html`<button class="there" onClick=${() => call('goto', page)}><${Icon} name="screen" size=${22} />${t('Show on Coral')}</button>`}<${Corner} /></nav>`;
 }
 
 function App() {
@@ -237,7 +237,7 @@ function App() {
 
   return html`<div ref=${holder} class=${`screen ${cursorHidden && !remote ? 'no-cursor' : ''} ${config.background === 'none' ? 'plain' : `bg-${config.background}`}`} onWheel=${wheel}>
     <${Scene} /><${Glow} />
-    <main>${pages.map(p => html`<section key=${p.id} data-page=${p.id} class="page" aria-label=${p.name} inert=${p.id !== page.id}>${(seen[p.id] || p.id === page.id) && html`<${Page} page=${p} shown=${p.id === page.id} />`}</section>`)}</main>
+    <main>${pages.map(p => html`<section key=${p.id} data-page=${p.id} class="page" aria-label=${t(p.name)} inert=${p.id !== page.id}>${(seen[p.id] || p.id === page.id) && html`<${Page} page=${p} shown=${p.id === page.id} />`}</section>`)}</main>
     <${Nav} pages=${pages} page=${page.id} />
     <${LockLayer} /><${Toast} /><${Saving} />
   </div>`;

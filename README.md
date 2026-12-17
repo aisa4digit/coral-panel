@@ -2,7 +2,7 @@
 
 Turns a spare Debian laptop into an always-on, full-screen home dashboard that you can also control from a Windows PC.
 
-It shows a clock, weather, Spotify, GitHub, a calendar, notes, server status and live stream chat. It also includes a tabbed browser, OBS control and a lock screen. It is an [Electron](https://www.electronjs.org/) app with a small Preact-style UI and no front-end build step.
+It shows a clock, weather, Spotify, GitHub, a calendar, notes, server status and live stream chat. It also includes a tabbed browser, OBS control and a lock screen. The interface is in English or Turkish: pick one under **Settings > Appearance > Interface language**. It is an [Electron](https://www.electronjs.org/) app with a small Preact-style UI and no front-end build step.
 
 > "Coral" is the laptop's name in this project.
 
@@ -171,6 +171,7 @@ sudo DOMAIN=cloud.example.com bash server/publish-nextcloud.sh
 | Add an action the UI can call | `calls` in `panel/main/main.js` |
 | Change a system control | `LinuxControl` **and** `FakeControl` in `panel/main/control.js` |
 | Change the sample data | `panel/main/demo.js` |
+| Add or change interface text | Wrap it in `t()` (from `panel/ui/lib.js` or `panel/main/i18n.js`) and add the Turkish text to `panel/ui/i18n.mjs` |
 
 **Rules**
 
@@ -178,7 +179,7 @@ sudo DOMAIN=cloud.example.com bash server/publish-nextcloud.sh
 - Run system commands with an argument list, never through a shell string.
 - Never send secret values to the UI. It only learns whether an account is linked.
 - If an action must not be available remotely, add it to `LOCAL_ONLY` in `panel/main/main.js`.
-- Write interface text, comments and messages in English.
+- Write interface text, comments and messages in English. Every text a user can see goes through `t()`, with `{name}` placeholders instead of joined fragments.
 - Keep shell scripts on LF line endings. `.gitattributes` enforces this.
 - Do not commit tokens, addresses, host names or personal data. Use `example.com` in samples.
 

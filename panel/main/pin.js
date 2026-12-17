@@ -1,3 +1,4 @@
+const { t } = require('./i18n');
 'use strict';
 // The optional short PIN of the lock screen. It is for curious hands, not a real security barrier.
 // Even so it is not stored as plain text: length, random salt and digest sit on one line.
@@ -19,7 +20,7 @@ class Pin {
 
   set(value) {
     const pin = String(value ?? '');
-    if (pin && !/^\d{4,6}$/.test(pin)) throw new Error('The PIN must be 4 to 6 digits');
+    if (pin && !/^\d{4,6}$/.test(pin)) throw new Error(t('The PIN must be 4 to 6 digits'));
     const salt = crypto.randomBytes(8).toString('hex');
     this.secrets.set('lockPin', pin ? `${pin.length}:${salt}:${digest(pin, salt)}` : '');
     this.wrong = 0;

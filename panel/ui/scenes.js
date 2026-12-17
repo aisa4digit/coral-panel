@@ -296,7 +296,7 @@ export function skyState(now, weather) {
     day, dusk, sun: [0.66 + t * 0.2, 0.47 + Math.sin(t * Math.PI) * 0.29], moon: up ? 0 : 1,
     cloud: /partly/.test(sky) ? 0.4 : /clear/.test(sky) ? 0.05 : sky ? 0.85 : 0.2,
     rain: /showers|thunderstorm/.test(sky) && !/snow/.test(sky) ? 1 : /rain/.test(sky) ? 0.8 : /drizzle/.test(sky) ? 0.4 : 0,
-    snow: /snow/.test(sky) ? 1 : 0, fog: /sis/.test(sky) ? 1 : 0.1,
+    snow: /snow/.test(sky) ? 1 : 0, fog: /fog/.test(sky) ? 1 : 0.1,
   };
 }
 

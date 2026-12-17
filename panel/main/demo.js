@@ -1,3 +1,4 @@
+const { t } = require('./i18n');
 'use strict';
 // Sample data, used only with --demo.
 const HOUR = 3600000;
@@ -19,34 +20,34 @@ function sample(now = Date.now()) {
     services: {
       site: { name: 'example.com', up: true, status: 200, ms: 182 },
       list: [
-        { id: 'nextcloud', name: 'Nextcloud', note: 'Files and photos', state: 'running', canRestart: false },
-        { id: 'bot-1', name: 'Community bot', note: 'Discord', state: 'running', canRestart: true },
-        { id: 'bot-2', name: 'Notification bot', note: 'Discord', state: 'failed', canRestart: true },
+        { id: 'nextcloud', name: 'Nextcloud', note: t('Files and photos'), state: 'running', canRestart: false },
+        { id: 'bot-1', name: t('Community bot'), note: 'Discord', state: 'running', canRestart: true },
+        { id: 'bot-2', name: t('Notification bot'), note: 'Discord', state: 'failed', canRestart: true },
       ],
     },
     github: {
       repos: [
-        { name: 'example.com', last: 'Redesign the profile card', run: 'ok', runName: 'test', branch: 'main', runAt: now - HOUR, prs: 2, issues: 7 },
-        { name: 'example-bot', last: 'Shorten command replies', run: 'failed', runName: 'test', branch: 'main', runAt: now - 840000, prs: 1, issues: 3 },
-        { name: 'image-archive', last: 'Update cover images', run: 'none', runName: '', branch: '', runAt: 0, prs: 0, issues: 0 },
+        { name: 'example.com', last: t('Redesign the profile card'), run: 'ok', runName: 'test', branch: 'main', runAt: now - HOUR, prs: 2, issues: 7 },
+        { name: 'example-bot', last: t('Shorten command replies'), run: 'failed', runName: 'test', branch: 'main', runAt: now - 840000, prs: 1, issues: 3 },
+        { name: 'image-archive', last: t('Update cover images'), run: 'none', runName: '', branch: '', runAt: 0, prs: 0, issues: 0 },
       ],
       feed: [
         { kind: 'failed', title: 'test failed', repo: 'example-bot', at: now - 840000 },
-        { kind: 'pr', title: 'Redesign the profile card', repo: 'example.com', at: now - HOUR },
-        { kind: 'commit', title: 'Update cover images', repo: 'image-archive', at: now - 9 * HOUR },
-        { kind: 'commit', title: 'Fix session timeout', repo: 'example.com', at: now - 26 * HOUR },
-        { kind: 'issue', title: 'Mobile menu does not close', repo: 'example.com', at: now - 28 * HOUR },
-        { kind: 'commit', title: 'Update dependencies', repo: 'example-bot', at: now - 50 * HOUR },
+        { kind: 'pr', title: t('Redesign the profile card'), repo: 'example.com', at: now - HOUR },
+        { kind: 'commit', title: t('Update cover images'), repo: 'image-archive', at: now - 9 * HOUR },
+        { kind: 'commit', title: t('Fix session timeout'), repo: 'example.com', at: now - 26 * HOUR },
+        { kind: 'issue', title: t('Mobile menu does not close'), repo: 'example.com', at: now - 28 * HOUR },
+        { kind: 'commit', title: t('Update dependencies'), repo: 'example-bot', at: now - 50 * HOUR },
       ],
       week: days.map((count, i) => ({ at: now - (6 - i) * 24 * HOUR, count })),
       missing: [],
     },
     spotify: {
-      title: 'Night Ferry', artist: 'Sample artist', cover: 'sample', color: '#69261c', playing: true, position: 98000, duration: 214000, at: now, volume: 62, device: 'Main PC',
-      devices: [{ id: 'a', name: 'Main PC', active: true }, { id: 'b', name: 'Phone', active: false }, { id: 'c', name: 'Speaker', active: false }],
+      title: t('Night Ferry'), artist: t('Sample artist'), cover: 'sample', color: '#69261c', playing: true, position: 98000, duration: 214000, at: now, volume: 62, device: t('Main PC'),
+      devices: [{ id: 'a', name: t('Main PC'), active: true }, { id: 'b', name: t('Phone'), active: false }, { id: 'c', name: t('Speaker'), active: false }],
     },
     art: { url: 'sample', image: COVER },
-    calendar: { events: [{ title: 'Dentist appointment', at: now + 9 * HOUR, allDay: false }, { title: 'example.com meeting', at: now + 33 * HOUR, allDay: false }, { title: 'Weekly stream', at: now + 60 * HOUR, allDay: false }] },
+    calendar: { events: [{ title: t('Dentist appointment'), at: now + 9 * HOUR, allDay: false }, { title: 'example.com meeting', at: now + 33 * HOUR, allDay: false }, { title: t('Weekly stream'), at: now + 60 * HOUR, allDay: false }] },
     chat: [['deniz_k', 'hi, the sound is really clear today'], ['mertt', 'first time I see this map'], ['lodos', 'when is the next game update?'], ['pikselci', 'try that corner again'], ['nehir', 'have a great stream everyone'], ['tuna07', 'what is this song called?'], ['kuzey', 'that was so close']].map(([user, text], i) => ({ id: String(i), user, text })),
     live: { known: true, live: false },
   };

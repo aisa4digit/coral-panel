@@ -1,15 +1,16 @@
+const { t } = require('../i18n');
 'use strict';
 // Sources that need a linked account: GitHub, Spotify and Twitch.
 const crypto = require('node:crypto');
 const http = require('node:http');
 
-// ---------- GitHub (salt okunur) ----------
+// ---------- GitHub (read-only) ----------
 async function githubApi(token, path) {
   const res = await fetch(`https://api.github.com${path}`, {
     signal: AbortSignal.timeout(15000),
     headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'home-panel', authorization: `Bearer ${token}` },
   });
-  if (res.status === 401) throw new Error('The GitHub token is not valid');
+  if (res.status === 401) throw new Error(t('The GitHub token is not valid'));
   if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
   return res.json();
 }
@@ -33,12 +34,12 @@ function buildGithub(repos, now = new Date()) {
       feed.push({ kind: 'commit', title: firstLine(c.commit.message), repo: r.name, at: at.getTime() });
     }
     // Only the latest run of each workflow counts, because an old failure may have been fixed since.
-    if (RUN(r.run) === 'failed') feed.push({ kind: 'failed', title: `${r.run.name} failed`, repo: r.name, at: Date.parse(r.run.updated_at) });
+    if (RUN(r.run) === 'failed') feed.push({ kind: 'failed', title: t('{name} failed', { name: r.run.name }), repo: r.name, at: Date.parse(r.run.updated_at) });
     for (const i of r.issues) feed.push({ kind: i.pull_request ? 'pr' : 'issue', title: firstLine(i.title), repo: r.name, at: Date.parse(i.created_at) });
   }
   return {
     repos: repos.map(r => ({
-      name: r.name, last: firstLine(r.commits[0]?.commit.message) || 'No commits this week', run: RUN(r.run), runName: r.run?.name || '', branch: r.run?.head_branch || '', runAt: r.run ? Date.parse(r.run.updated_at) : 0,
+      name: r.name, last: firstLine(r.commits[0]?.commit.message) || t('No commits this week'), run: RUN(r.run), runName: r.run?.name || '', branch: r.run?.head_branch || '', runAt: r.run ? Date.parse(r.run.updated_at) : 0,
       prs: r.issues.filter(i => i.pull_request).length, issues: r.issues.filter(i => !i.pull_request).length,
     })),
     feed: feed.sort((a, b) => (b.kind === 'failed') - (a.kind === 'failed') || b.at - a.at).slice(0, 12),
@@ -88,7 +89,7 @@ class Spotify {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (body.error === 'invalid_grant') this.unlink();
-      throw new Error('Could not open the Spotify session');
+      throw new Error(t('Could not open the Spotify session'));
     }
     this.token = { value: body.access_token, until: Date.now() + (body.expires_in - 60) * 1000 };
     if (body.refresh_token) this.secrets.set('spotifyRefresh', body.refresh_token);
@@ -96,7 +97,7 @@ class Spotify {
 
   // Returns the login address to open in the browser. Waits for the reply only from this computer.
   async login(onDone) {
-    this.server?.close();
+    this.stopLogin();
     const verifier = crypto.randomBytes(48).toString('base64url');
     const state = crypto.randomBytes(16).toString('hex');
     const server = http.createServer(async (req, res) => {
@@ -108,13 +109,13 @@ class Spotify {
       let error = null;
       try {
         const code = url.searchParams.get('code');
-        if (!code) throw new Error('Spotify permission was not granted');
+        if (!code) throw new Error(t('Spotify permission was not granted'));
         await this.exchange({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: verifier });
       } catch (e) {
         error = e;
       }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' });
-      res.end(`<!doctype html><meta charset="utf-8"><body style="background:#0b0b0c;color:#f6f6f8;font:24px sans-serif;display:grid;place-items:center;height:100vh;margin:0">${error ? 'Spotify could not be connected. Try again from the panel.' : 'Spotify is connected. You can close this tab.'}`);
+      res.end(`<!doctype html><meta charset="utf-8"><body style="background:#0b0b0c;color:#f6f6f8;font:24px sans-serif;display:grid;place-items:center;height:100vh;margin:0">${error ? t('Spotify could not be connected. Try again from the panel.') : t('Spotify is connected. You can close this tab.')}`);
       this.stopLogin();
       onDone(error);
     });
@@ -140,7 +141,7 @@ class Spotify {
   }
 
   async call(method, path, body) {
-    if (Date.now() < this.retryAt) throw new Error('Spotify asks to wait a moment');
+    if (Date.now() < this.retryAt) throw new Error(t('Spotify asks to wait a moment'));
     if (!this.token || Date.now() > this.token.until) {
       // Two refresh requests at once could invalidate the refresh token.
       this.refreshing ||= this.exchange({ grant_type: 'refresh_token', refresh_token: this.secrets.get('spotifyRefresh') }).finally(() => { this.refreshing = null; });
@@ -152,11 +153,11 @@ class Spotify {
     });
     if (res.status === 429) {
       this.retryAt = Date.now() + (Number(res.headers.get('retry-after')) || 30) * 1000;
-      throw new Error('Spotify asks to wait a moment');
+      throw new Error(t('Spotify asks to wait a moment'));
     }
     if (res.status === 401) this.token = null;
-    if (res.status === 404) throw new Error('There is no active Spotify device');
-    if (res.status === 403) throw new Error('Spotify did not allow this action');
+    if (res.status === 404) throw new Error(t('There is no active Spotify device'));
+    if (res.status === 403) throw new Error(t('Spotify did not allow this action'));
     if (!res.ok) throw new Error(`Spotify HTTP ${res.status}`);
     const raw = await res.text();
     try { return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -187,9 +188,9 @@ class Spotify {
       case 'volume': return this.call('PUT', `/volume?volume_percent=${Math.min(100, Math.max(0, Math.round(Number(value)) || 0))}`);
       case 'seek': return this.call('PUT', `/seek?position_ms=${Math.max(0, Math.round(Number(value)) || 0)}`);
       case 'device':
-        if (!/^[A-Za-z0-9]{1,80}$/.test(String(value))) throw new Error('Invalid device');
+        if (!/^[A-Za-z0-9]{1,80}$/.test(String(value))) throw new Error(t('Invalid device'));
         return this.call('PUT', '', { device_ids: [value] });
-      default: throw new Error('Invalid action');
+      default: throw new Error(t('Invalid action'));
     }
   }
 }
@@ -287,7 +288,7 @@ class TwitchLive {
     if (!channel || !id || !secret) return { known: false, live: false };
     if (!this.token || Date.now() > this.token.until) {
       const res = await fetch('https://id.twitch.tv/oauth2/token', { method: 'POST', signal: AbortSignal.timeout(15000), body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'client_credentials' }) });
-      if (!res.ok) throw new Error('The Twitch details are not valid');
+      if (!res.ok) throw new Error(t('The Twitch details are not valid'));
       const body = await res.json();
       this.token = { value: body.access_token, until: Date.now() + (body.expires_in - 300) * 1000 };
     }

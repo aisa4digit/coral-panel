@@ -1,3 +1,4 @@
+const { t, setLanguage } = require('./i18n');
 'use strict';
 const { app, BrowserWindow, ipcMain, nativeImage, powerSaveBlocker, screen } = require('electron');
 const path = require('node:path');
@@ -97,7 +98,7 @@ class Poller {
       this.failures = 0;
     } catch (error) {
       this.failures++;
-      value = { ...(state[this.name] || {}), error: error.name === 'TimeoutError' || error.message === 'fetch failed' ? 'Could not connect' : error.message };
+      value = { ...(state[this.name] || {}), error: error.name === 'TimeoutError' || error.message === 'fetch failed' ? t('Could not connect') : error.message };
     }
     if (run !== this.run) return;
     // Unchanged data should not redraw the screen. After a user command the reply is always sent.
@@ -192,12 +193,12 @@ function panelMemory() {
 // Embeds the album cover in the panel and extracts its dominant color, as Spotify does.
 async function artwork(url) {
   const host = new URL(url).hostname;
-  if (!/(?:^|\.)(?:scdn\.co|spotifycdn\.com)$/.test(host)) throw new Error('Unknown cover address');
+  if (!/(?:^|\.)(?:scdn\.co|spotifycdn\.com)$/.test(host)) throw new Error(t('Unknown cover address'));
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
   const image = nativeImage.createFromBuffer(bytes);
-  if (image.isEmpty()) throw new Error('Could not read the cover');
+  if (image.isEmpty()) throw new Error(t('Could not read the cover'));
   // The image is embedded as received, without recompression.
   const type = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
   return { image: `data:${type};base64,${bytes.toString('base64')}`, color: dominant(image.resize({ width: 16, height: 16 }).toBitmap()) };
@@ -319,6 +320,7 @@ async function changeControl(action) {
 
 function applyConfig(before) {
   const c = config.data;
+  setLanguage(c.language);
   publish({ config: c });
   views.prune(c.pages);
   const changed = key => JSON.stringify(before[key]) !== JSON.stringify(c[key]);
@@ -326,7 +328,7 @@ function applyConfig(before) {
   placeLive();
   previewObs();
   if (DEMO) return;
-  if (changed('pointer')) control.applyPointer(c.pointer).then(done => { if (!done) notice('Pointer settings need a one-time setup'); }, error => notice(error.message));
+  if (changed('pointer')) control.applyPointer(c.pointer).then(done => { if (!done) notice(t('Pointer settings need a one-time setup')); }, error => notice(error.message));
   if (changed('location')) pollers.weather.now();
   if (changed('repos')) pollers.github.now();
   if (changed('calendars')) pollers.calendar.now();
@@ -380,21 +382,21 @@ const calls = new Map(Object.entries({
   browserCloseTab: id => views.closeTab(id),
   browserGo: action => views.go(action),
   browserQuit: () => views.quit(),
-  browserClear: async () => { await views.clearData(); notice('Browser data deleted'); },
+  browserClear: async () => { await views.clearData(); notice(t('Browser data deleted')); },
   retryPage: id => views.retryPage(id),
 
   findPlace: name => basic.findPlace(name),
   refresh: name => { if (!DEMO && Object.hasOwn(pollers, name)) return pollers[name].now(); },
   restartService: async id => {
     const service = config.data.services.find(s => s.id === id && s.kind === 'unit');
-    if (!service) throw new Error('This service cannot be restarted from the panel');
+    if (!service) throw new Error(t('This service cannot be restarted from the panel'));
     await control.restartUnit(service.target);
     if (!DEMO) setTimeout(() => pollers.services.now(), 2000);
   },
 
   link: async (account, values) => {
     const keys = Object.hasOwn(SECRET_INPUTS, account) ? SECRET_INPUTS[account] : null;
-    if (!keys || !Array.isArray(values) || values.length !== keys.length) throw new Error('Invalid connection');
+    if (!keys || !Array.isArray(values) || values.length !== keys.length) throw new Error(t('Invalid connection'));
     keys.forEach((key, i) => secrets.set(key, values[i]));
     publishLinks();
     if (account === 'obs') { linkObs(); return; }
@@ -411,13 +413,13 @@ const calls = new Map(Object.entries({
   },
   spotifyLogin: async clientId => {
     if (clientId) {
-      if (!/^[0-9a-f]{32}$/i.test(String(clientId).trim())) throw new Error('The client ID must be 32 characters');
+      if (!/^[0-9a-f]{32}$/i.test(String(clientId).trim())) throw new Error(t('The client ID must be 32 characters'));
       secrets.set('spotifyClientId', clientId);
     }
-    if (!secrets.get('spotifyClientId')) throw new Error('Enter the client ID first');
+    if (!secrets.get('spotifyClientId')) throw new Error(t('Enter the client ID first'));
     publishLinks();
     const url = await spotify.login(error => {
-      notice(error ? error.message : 'Spotify connected');
+      notice(error ? error.message : t('Spotify connected'));
       publishLinks();
       pollers.spotify.now();
     });
@@ -467,7 +469,7 @@ async function runCall(name, args, fromRemote = false) {
   // The window on the PC is already opened with an SSH key, so it is not asked for the lock PIN as well.
   if (fromRemote && name === 'wake') { setNight(false); return { ok: true, value: 'open' }; }
   const call = calls.get(name);
-  if (!call || (fromRemote && LOCAL_ONLY.has(name))) return { ok: false, error: 'Unknown request' };
+  if (!call || (fromRemote && LOCAL_ONLY.has(name))) return { ok: false, error: t('Unknown request') };
   try {
     return { ok: true, value: await call(...args) };
   } catch (error) {
@@ -480,7 +482,7 @@ const isPanel = event => event.sender === window.webContents && event.senderFram
 
 function registerIpc() {
   ipcMain.handle('panel:call', async (event, name, ...args) => {
-    if (!isPanel(event)) throw new Error('Unauthorized request');
+    if (!isPanel(event)) throw new Error(t('Unauthorized request'));
     return runCall(name, args);
   });
   ipcMain.on('view:drag', (event, delta) => {
@@ -491,13 +493,15 @@ function registerIpc() {
 
 function lockDown(wc) {
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  wc.on('will-navigate', event => event.preventDefault());
+  // The panel never leaves its own page. Reloading it is allowed: a language change in Settings does that.
+  wc.on('will-navigate', event => { if (event.url !== wc.getURL()) event.preventDefault(); });
   wc.session.setPermissionRequestHandler((_, __, done) => done(false));
 }
 
 async function start() {
   const dir = app.getPath('userData');
   config = new Config(dir);
+  setLanguage(config.data.language);
   secrets = new Secrets(dir);
   pin = new Pin(secrets);
   spotify = new accounts.Spotify(secrets, artwork);

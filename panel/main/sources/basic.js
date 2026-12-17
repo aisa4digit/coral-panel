@@ -1,3 +1,4 @@
+const { t } = require('../i18n');
 'use strict';
 // Sources that need no key: system, weather, site check, calendar.
 const fs = require('node:fs/promises');
@@ -10,7 +11,7 @@ async function getJson(url, options = {}) {
   return res.json();
 }
 
-// ---------- sistem ----------
+// ---------- system ----------
 let lastCpu = null;
 
 function cpuPercent() {
@@ -72,7 +73,7 @@ async function system() {
   };
 }
 
-// ---------- hava durumu (Open-Meteo, CC BY 4.0) ----------
+// ---------- weather (Open-Meteo, CC BY 4.0) ----------
 const SKY = [
   [[0, 1], 'clear'], [[2], 'partly cloudy'], [[3], 'cloudy'], [[45, 48], 'foggy'], [[51, 53, 55, 56, 57], 'drizzle'],
   [[61, 63, 65, 66, 67], 'rain'], [[71, 73, 75, 77], 'snow'], [[80, 81, 82], 'showers'], [[85, 86], 'snow showers'], [[95, 96, 99], 'thunderstorm'],
@@ -125,14 +126,14 @@ async function services(config, control) {
   return { site: { name: config.site.name, ...site }, list };
 }
 
-// ---------- takvim (ICS) ----------
+// ---------- calendar (ICS) ----------
 function parseCalendar(source, now = new Date(), days = 14) {
   const root = new ICAL.Component(ICAL.parse(source));
   for (const zone of root.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(zone);
   const end = new Date(now.getTime() + days * 86400000);
   const out = [];
   const add = (event, start, finish) => {
-    if (finish > now && start < end) out.push({ title: String(event.summary || 'Untitled').slice(0, 120), at: start.getTime(), allDay: event.startDate.isDate });
+    if (finish > now && start < end) out.push({ title: String(event.summary || t('Untitled')).slice(0, 120), at: start.getTime(), allDay: event.startDate.isDate });
   };
   const events = root.getAllSubcomponents('vevent').map(c => new ICAL.Event(c));
   for (const event of events) {
@@ -159,7 +160,7 @@ async function calendar(urls) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return parseCalendar(await res.text());
   }));
-  if (urls.length && results.every(r => r.status === 'rejected')) throw new Error('Could not read the calendar');
+  if (urls.length && results.every(r => r.status === 'rejected')) throw new Error(t('Could not read the calendar'));
   return results.flatMap(r => r.value || []).sort((a, b) => a.at - b.at).slice(0, 12);
 }
 

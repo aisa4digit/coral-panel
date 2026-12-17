@@ -1,3 +1,4 @@
+const { t } = require('../i18n');
 'use strict';
 // Kick chat and live status. No account is needed, it uses public data from kick.com.
 const crypto = require('node:crypto');
@@ -10,7 +11,7 @@ const slugOf = name => String(name || '').trim().toLowerCase().replace(/_/g, '-'
 
 async function getChannel(name) {
   const res = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slugOf(name))}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-  if (res.status === 404) throw new Error('Kick channel not found');
+  if (res.status === 404) throw new Error(t('Kick channel not found'));
   if (!res.ok) throw new Error(`Kick HTTP ${res.status}`);
   return res.json();
 }
@@ -87,7 +88,7 @@ class KickChat {
     try {
       const room = this.room || Number((await getChannel(this.channel)).chatroom?.id);
       if (this.run !== run) return;
-      if (!room) throw new Error('No chat room');
+      if (!room) throw new Error(t('No chat room'));
       this.room = room;
       const { key, cluster } = await credentials();
       if (this.run !== run) return;

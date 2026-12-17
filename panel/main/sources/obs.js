@@ -1,3 +1,4 @@
+const { t } = require('../i18n');
 'use strict';
 // Controls OBS on the main PC through the WebSocket server built into OBS (protocol 5).
 // Nothing extra runs on the main PC. While OBS is closed, only an occasional connection is attempted.
@@ -45,7 +46,9 @@ class Obs {
   close() {
     this.run++;
     for (const name of ['retryTimer', 'openTimer', 'pollTimer', 'refreshTimer', 'shotTimer']) clearTimeout(this[name]);
-    for (const { reject } of this.pending.values()) reject(new Error('The OBS connection closed'));
+    // Forget the preview rate, so that the next publish starts the preview again after a reconnect.
+    this.every = 0;
+    for (const { reject } of this.pending.values()) reject(new Error(t('The OBS connection closed')));
     this.pending.clear();
     const ws = this.ws;
     this.ws = null;
@@ -55,13 +58,13 @@ class Obs {
   open() {
     const run = this.run;
     let ws;
-    try { ws = new WebSocket(`ws://${this.options.host}:${this.options.port}`, 'obswebsocket.json'); } catch { this.lost(run, 'Invalid address'); return; }
+    try { ws = new WebSocket(`ws://${this.options.host}:${this.options.port}`, 'obswebsocket.json'); } catch { this.lost(run, t('Invalid address')); return; }
     this.ws = ws;
     // A switched-off PC never replies, so this gives up instead of waiting.
     this.openTimer = setTimeout(() => this.lost(run, ''), 6 * SECOND);
     ws.onmessage = event => { if (run === this.run) this.receive(run, event.data); };
     ws.onerror = () => {};
-    ws.onclose = event => this.lost(run, event.code === 4009 ? 'Wrong OBS password' : '');
+    ws.onclose = event => this.lost(run, event.code === 4009 ? t('Wrong OBS password') : '');
   }
 
   lost(run, error) {
@@ -81,7 +84,7 @@ class Obs {
     if (op === 0) {
       const identify = { rpcVersion: 1, eventSubscriptions: EVENTS };
       if (d.authentication) {
-        if (!this.options.password) { this.lost(run, 'OBS asks for a password'); return; }
+        if (!this.options.password) { this.lost(run, t('OBS asks for a password')); return; }
         identify.authentication = answer(this.options.password, d.authentication);
       }
       this.ws.send(JSON.stringify({ op: 1, d: identify }));
@@ -104,9 +107,9 @@ class Obs {
 
   ask(requestType, requestData) {
     return new Promise((resolve, reject) => {
-      if (this.ws?.readyState !== 1) { reject(new Error('OBS is not connected')); return; }
+      if (this.ws?.readyState !== 1) { reject(new Error(t('OBS is not connected'))); return; }
       const requestId = String(this.next++);
-      const timer = setTimeout(() => { this.pending.delete(requestId); reject(new Error('OBS did not reply')); }, 8 * SECOND);
+      const timer = setTimeout(() => { this.pending.delete(requestId); reject(new Error(t('OBS did not reply'))); }, 8 * SECOND);
       this.pending.set(requestId, { resolve, reject, timer });
       this.ws.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
     });
@@ -159,12 +162,12 @@ class Obs {
     } else if (type === 'SceneItemEnableStateChanged') {
       if (d.sceneName === this.state.scene) this.set({ items: this.state.items.map(i => (i.id === d.sceneItemId ? { ...i, on: d.sceneItemEnabled } : i)) });
     } else if (type === 'ReplayBufferSaved') {
-      this.notice('Replay saved');
+      this.notice(t('Replay saved'));
     } else if (type === 'ExitStarted') {
       this.lost(this.run, '');
     } else if (/^(CurrentProgramScene|SceneList|SceneName|Input(Created|Removed|Name)|SceneItem(Created|Removed|List)|CurrentSceneCollectionChanged|StreamState|RecordState|ReplayBufferState)/.test(type)) {
       if (type === 'CurrentProgramSceneChanged') this.set({ scene: d.sceneName });
-      if (type === 'RecordStateChanged' && d.outputState === 'OBS_WEBSOCKET_OUTPUT_STOPPED') this.notice(d.outputPath ? `Recording finished: ${d.outputPath.split(/[\\/]/).pop()}` : 'Recording finished');
+      if (type === 'RecordStateChanged' && d.outputState === 'OBS_WEBSOCKET_OUTPUT_STOPPED') this.notice(d.outputPath ? `Recording finished: ${d.outputPath.split(/[\\/]/).pop()}` : t('Recording finished'));
       this.soon();
       if (/^(Stream|Record)/.test(type)) { clearTimeout(this.pollTimer); this.pollTimer = setTimeout(() => this.poll(), SECOND); }
     }
@@ -216,16 +219,16 @@ class Obs {
 
   async act(action, target, value) {
     const s = this.state;
-    if (!s.on) throw new Error('OBS is not connected');
-    const sound = () => { if (!s.sounds.some(i => i.name === target)) throw new Error('Audio source not found'); return target; };
+    if (!s.on) throw new Error(t('OBS is not connected'));
+    const sound = () => { if (!s.sounds.some(i => i.name === target)) throw new Error(t('Audio source not found')); return target; };
     switch (action) {
       case 'scene': {
-        if (!s.scenes.includes(target)) throw new Error('Scene not found');
+        if (!s.scenes.includes(target)) throw new Error(t('Scene not found'));
         await this.ask('SetCurrentProgramScene', { sceneName: target });
         return;
       }
       case 'item': {
-        if (!s.items.some(i => i.id === target)) throw new Error('Source not found');
+        if (!s.items.some(i => i.id === target)) throw new Error(t('Source not found'));
         await this.ask('SetSceneItemEnabled', { sceneName: s.scene, sceneItemId: target, sceneItemEnabled: Boolean(value) });
         return;
       }
@@ -236,15 +239,15 @@ class Obs {
       case 'pause': await this.ask(target ? 'PauseRecord' : 'ResumeRecord'); return;
       case 'chapter': {
         try { await this.ask('CreateRecordChapter'); } catch { throw new Error('Markers need the OBS recording format "Hybrid MP4" '); }
-        this.notice('Marker added to the recording');
+        this.notice(t('Marker added to the recording'));
         return;
       }
       case 'replay': {
-        if (!s.replay) throw new Error('Replay Buffer is turned off in the OBS settings');
+        if (!s.replay) throw new Error(t('Replay Buffer is turned off in the OBS settings'));
         await this.ask(s.replay.on ? 'SaveReplayBuffer' : 'StartReplayBuffer');
         return;
       }
-      default: throw new Error('Unknown OBS request');
+      default: throw new Error(t('Unknown OBS request'));
     }
   }
 }

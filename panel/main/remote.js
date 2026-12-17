@@ -38,7 +38,7 @@ class Remote {
       this.server.once('error', () => resolve(false));
       this.server.listen(this.port, '127.0.0.1', () => {
         this.port = this.server.address().port;
-        this.beat = setInterval(() => { for (const res of this.clients) res.write('\n'); }, 20000);
+        this.beat = setInterval(() => this.write('\n'), 20000);
         resolve(true);
       });
     });
@@ -47,7 +47,14 @@ class Remote {
   send(type, ...data) {
     if (!this.clients.size) return;
     const line = `${JSON.stringify([type, ...data])}\n`;
-    for (const res of this.clients) res.write(line);
+    this.write(line);
+  }
+
+  // A window that stops reading (a sleeping computer) is dropped instead of piling up data in memory. It connects again by itself.
+  write(line) {
+    for (const res of this.clients) {
+      if (res.writableLength > 4 * 1024 * 1024) { this.clients.delete(res); res.destroy(); } else res.write(line);
+    }
   }
 
   allowed(req) {

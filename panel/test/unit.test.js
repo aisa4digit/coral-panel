@@ -233,3 +233,15 @@ test('sound outputs and the pointer settings file', () => {
   assert.match(next, /C-A-BackSpace/);
   assert.equal(pointerXml(next, { ...DEFAULTS.pointer, speed: -5, tap: false }), next);
 });
+
+test('translations keep their placeholders and the language setting is checked', () => {
+  const { TR, translate } = require('../ui/i18n.mjs');
+  const slots = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join();
+  for (const [en, tr] of Object.entries(TR)) assert.equal(slots(tr), slots(en), en);
+  assert.equal(translate('tr', '{n} days', { n: 3 }), '3 gün');
+  assert.equal(translate('en', '{n} days', { n: 3 }), '3 days');
+  assert.equal(translate('tr', 'No such text'), 'No such text');
+  assert.equal(clean({ language: 'tr' }).language, 'tr');
+  assert.equal(clean({ language: 'fr' }).language, 'en');
+  assert.equal(DEFAULTS.language, 'en');
+});

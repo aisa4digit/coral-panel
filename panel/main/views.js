@@ -1,3 +1,4 @@
+const { t } = require('./i18n');
 'use strict';
 // Real websites open in separate views, so sites that forbid embedding also work
 // and no site can reach the panel's own UI or permissions.
@@ -8,7 +9,7 @@ const { webUrl } = require('./config');
 const PARTITION = 'persist:web';
 const MAX_TABS = 6;
 const HIDE_CURSOR = '*, *::before, *::after { cursor: none !important; }';
-const KEYS = new Set(['Enter', 'Backspace', 'Delete', 'Tab', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Home', 'End', 'PageUp', 'PageDown', 'A', 'C', 'X', 'Z']);
+const KEYS = new Set(['Enter', 'Backspace', t('Delete'), 'Tab', 'Escape', 'Up', 'Down', t('Left'), 'Right', t('Home'), 'End', 'PageUp', 'PageDown', 'A', 'C', 'X', 'Z']);
 const ALLOWED = new Set(['fullscreen', 'clipboard-sanitized-write']);
 
 function toAddress(input) {
@@ -38,7 +39,7 @@ class Views {
     web.on('will-download', (event, item) => {
       const name = path.basename(item.getFilename()).replace(/[^\p{L}\p{N} ._()-]/gu, '_') || 'download';
       item.setSavePath(path.join(app.getPath('downloads'), `${Date.now()}-${name}`));
-      item.once('done', (_, state) => this.onNotice(state === 'completed' ? `${name} downloaded` : `${name} could not be downloaded`));
+      item.once('done', (_, state) => this.onNotice(state === 'completed' ? t('{name} downloaded', { name }) : t('{name} could not be downloaded', { name })));
     });
     this.session = web;
   }
@@ -72,10 +73,10 @@ class Views {
     wc.on('did-start-navigation', details => { if (details.isMainFrame && !details.isSameDocument) { item.error = ''; item.cursorKey = null; } });
     wc.on('did-fail-load', (_, code, text, __, isMainFrame) => {
       // -3 is a load cancelled because the user went to a new address.
-      if (isMainFrame && code !== -3) { item.error = 'Could not open the page. Check the address and the connection.'; this.place(); changed(); }
+      if (isMainFrame && code !== -3) { item.error = t('Could not open the page. Check the address and the connection.'); this.place(); changed(); }
     });
     wc.on('did-finish-load', () => { if (this.cursorHidden) this.applyCursor(item); });
-    wc.on('render-process-gone', () => { item.error = 'The page closed unexpectedly.'; this.place(); changed(); });
+    wc.on('render-process-gone', () => { item.error = t('The page closed unexpectedly.'); this.place(); changed(); });
     view.setBounds({ x: 0, y: 0, width: 1280, height: 720 });
     this.window.contentView.addChildView(view);
     wc.loadURL(url).catch(() => {});
@@ -94,7 +95,7 @@ class Views {
     const tab = this.tabs[this.current];
     if (!tab || fresh) {
       if (this.tabs.length >= MAX_TABS) {
-        this.onNotice(`At most ${MAX_TABS} tabs can be open`);
+        this.onNotice(t('At most {n} tabs can be open', { n: MAX_TABS }));
         return;
       }
       this.tabs.push(this.create(url, 'browser'));
@@ -264,7 +265,7 @@ class Views {
     const wc = tab?.view.webContents;
     return {
       open: this.tabs.length > 0,
-      tabs: this.tabs.map((t, i) => ({ id: t.id, title: t.title || t.view.webContents.getURL() || 'Loading', active: i === this.current })),
+      tabs: this.tabs.map((tab, i) => ({ id: tab.id, title: tab.title || tab.view.webContents.getURL() || t('Loading'), active: i === this.current })),
       url: wc?.getURL() || '', loading: Boolean(wc?.isLoading()), error: tab?.error || '',
       back: Boolean(wc?.navigationHistory.canGoBack()), forward: Boolean(wc?.navigationHistory.canGoForward()),
       pageErrors: Object.fromEntries([...this.pages].filter(([, p]) => p.item.error).map(([id, p]) => [id, p.item.error])),

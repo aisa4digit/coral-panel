@@ -19,6 +19,7 @@ const card = (id, types, x, y, w, h) => ({ id, types, x, y, w, h });
 
 const DEFAULTS = {
   version: 1,
+  language: 'en',
   accent: '#ec2913',
   background: 'aurora',
   backgroundStrength: 60,
@@ -181,6 +182,7 @@ function clean(input) {
   const site = isObject(c.site) ? c.site : d.site;
   return {
     version: 1,
+    language: c.language === 'tr' ? 'tr' : 'en',
     accent: typeof c.accent === 'string' && /^#[0-9a-f]{6}$/i.test(c.accent) ? c.accent.toLowerCase() : d.accent,
     background: BACKGROUNDS.includes(c.background) ? c.background : d.background,
     backgroundStrength: int(c.backgroundStrength, 10, 100, d.backgroundStrength),

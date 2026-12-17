@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useRef, useStore, useNow, store, set, call, clock, longDate, dayLabel, Icon } from './lib.js';
+import { html, useState, useEffect, useRef, useStore, useNow, store, set, call, clock, longDate, dayLabel, Icon, t } from './lib.js';
 import { Haze } from './haze.js';
 import { Status } from './menu.js';
 import { Backdrop, Valley } from './scenes.js';
@@ -48,21 +48,21 @@ function Song({ now, lock }) {
   // Clicking the song does not unlock the screen. It pauses or resumes playback.
   const press = action => event => { event.stopPropagation(); action(); };
   return html`<div class=${`playing ${playing ? '' : 'paused'}`}>
-    <div class="line"><button tabindex="-1" class="track" aria-label=${playing ? 'Pause music' : 'Play music'} onClick=${press(toggleMusic)}>${lock.cover && s.cover && s.cover === art?.url && html`<img src=${art.image} alt="" />`}<span class="cut"><b>${s.title}</b> ${s.artist}</span></button>
-      ${lock.controls && html`<span class="keys"><button tabindex="-1" aria-label="Previous song" onClick=${press(() => call('spotify', 'previous'))}><${Icon} name="previous" /></button><button tabindex="-1" aria-label=${playing ? 'Pause' : 'Play'} onClick=${press(toggleMusic)}><${Icon} name=${playing ? 'pause' : 'play'} size=${28} /></button><button tabindex="-1" aria-label="Next song" onClick=${press(() => call('spotify', 'next'))}><${Icon} name="next" /></button></span>`}</div>
+    <div class="line"><button tabindex="-1" class="track" aria-label=${playing ? t('Pause music') : t('Play music')} onClick=${press(toggleMusic)}>${lock.cover && s.cover && s.cover === art?.url && html`<img src=${art.image} alt="" />`}<span class="cut"><b>${s.title}</b> ${s.artist}</span></button>
+      ${lock.controls && html`<span class="keys"><button tabindex="-1" aria-label=${t('Previous song')} onClick=${press(() => call('spotify', 'previous'))}><${Icon} name="previous" /></button><button tabindex="-1" aria-label=${playing ? t('Pause') : t('Play')} onClick=${press(toggleMusic)}><${Icon} name=${playing ? 'pause' : 'play'} size=${28} /></button><button tabindex="-1" aria-label=${t('Next song')} onClick=${press(() => call('spotify', 'next'))}><${Icon} name="next" /></button></span>`}</div>
     <span class="thread"><i style=${{ transform: `scaleX(${s.duration ? position / s.duration : 0})` }}></i></span></div>`;
 }
 
 // ---------- face ----------
-function Back({ now, lock }) {
+function Back({ now, lock, paused }) {
   const { config, weather, spotify, art } = useStore('config', 'weather', 'spotify', 'art');
   const image = lock.back === 'cover' && spotify?.title && spotify.cover === art?.url && art?.image;
-  return html`<div class="behind">${lock.back === 'scene' ? html`<div class="sky"><${Valley} now=${now} weather=${weather} accent=${config.accent} /></div>`
-    : lock.back === 'panel' ? html`<${Backdrop} kind=${config.background} accent=${config.accent} art=${spotify?.playing ? spotify.color : ''} strength=${config.backgroundStrength} />`
+  return html`<div class="behind">${lock.back === 'scene' ? html`<div class="sky"><${Valley} now=${now} weather=${weather} accent=${config.accent} paused=${paused} /></div>`
+    : lock.back === 'panel' ? html`<${Backdrop} kind=${config.background} accent=${config.accent} art=${spotify?.playing ? spotify.color : ''} strength=${config.backgroundStrength} paused=${paused} />`
       : lock.back === 'cover' && html`<div class="art" style=${{ backgroundColor: spotify?.title ? spotify.color : '#000' }}>${image && html`<${Haze} image=${image} />`}</div>`}${lock.back !== 'black' && html`<i style=${{ opacity: lock.dim / 100 }}></i>`}</div>`;
 }
 
-export function LockFace({ lock }) {
+export function LockFace({ lock, paused = false }) {
   const { weather, calendar, config } = useStore('weather', 'calendar', 'config');
   const now = useNow(1000);
   // Optional: the content moves a little every minute, so the same pixels are not lit for hours.
@@ -70,11 +70,11 @@ export function LockFace({ lock }) {
   const shift = lock.drift ? { transform: `translate(${((minute * 37) % 120) - 60}px, ${((minute * 23) % 60) - 30}px)` } : undefined;
   const next = lock.event && calendar?.events?.find(e => e.at > now || e.allDay);
   return html`<div class=${`face at-${lock.place} tone-${lock.color} on-${lock.back}`} style=${{ '--size': lock.size / 100, '--weight': lock.weight }}>
-    <${Back} now=${now} lock=${lock} />
+    <${Back} now=${now} lock=${lock} paused=${paused} />
     <div class="middle" style=${shift}>
       <${Time} now=${now} lock=${lock} />
       ${lock.date && html`<span class="date">${longDate(now)}</span>`}
-      ${lock.weather && weather?.hours && html`<span class="fact">${weather.temp}°, ${weather.sky}, ${config.location.name}</span>`}
+      ${lock.weather && weather?.hours && html`<span class="fact">${weather.temp}°, ${t(weather.sky)}, ${config.location.name}</span>`}
       ${next && html`<span class="fact cut">${next.allDay ? '' : `${clock(next.at)} `}${next.title}, ${dayLabel(next.at, now)}</span>`}
       ${lock.note && html`<span class="fact note">${lock.note}</span>`}
       ${lock.status && html`<${Status} size=${24} />`}
@@ -85,10 +85,10 @@ export function LockFace({ lock }) {
 
 // ---------- PIN ----------
 function Pad({ length, digits, wrong, wait, press, close }) {
-  return html`<div class="pad" role="dialog" aria-label="PIN" onClick=${e => e.stopPropagation()}>
-    <span class="hint">${wait ? `${wait} seconds to wait` : wrong ? 'Wrong PIN' : 'PIN'}</span>
+  return html`<div class="pad" role="dialog" aria-label=${t('PIN')} onClick=${e => e.stopPropagation()}>
+    <span class="hint">${wait ? `${wait} seconds to wait` : wrong ? t('Wrong PIN') : t('PIN')}</span>
     <div key=${wrong} class=${`marks ${wrong ? 'shake' : ''}`}>${Array.from({ length }, (_, i) => html`<i class=${i < digits.length ? 'full' : ''}></i>`)}</div>
-    <div class="digits-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => html`<button tabindex="-1" onClick=${() => press(String(n))}>${n}</button>`)}<button tabindex="-1" class="plain-key" onClick=${close}>Cancel</button><button tabindex="-1" onClick=${() => press('0')}>0</button><button tabindex="-1" class="plain-key" aria-label="Delete the last digit" onClick=${() => press('')}><${Icon} name="back" /></button></div></div>`;
+    <div class="digits-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => html`<button tabindex="-1" onClick=${() => press(String(n))}>${n}</button>`)}<button tabindex="-1" class="plain-key" onClick=${close}>${t('Cancel')}</button><button tabindex="-1" onClick=${() => press('0')}>0</button><button tabindex="-1" class="plain-key" aria-label=${t('Delete the last digit')} onClick=${() => press('')}><${Icon} name="back" /></button></div></div>`;
 }
 
 // Shows the lock screen. After unlocking it stays until the chosen animation ends, with the panel visible underneath.
@@ -165,7 +165,7 @@ export function LockLayer() {
     origin.current = { x: ((event.clientX - box.left) / box.width) * 1920, y: ((event.clientY - box.top) / box.height) * 1080 };
     if (pad) setPad(null); else open();
   };
-  return html`<div ref=${layer} class=${`night ${leaving ? `out out-${lock.open}` : ''}`} role="button" aria-label="Open the panel" onClick=${click}
+  return html`<div ref=${layer} class=${`night ${leaving ? `out out-${lock.open}` : ''}`} role="button" aria-label=${t('Open the panel')} onClick=${click}
     style=${{ '--x': `${origin.current.x}px`, '--y': `${origin.current.y}px`, '--pace': `${length}ms` }}>
     <${LockFace} lock=${lock} />
     ${pad && active && html`<${Pad} length=${locked} ...${pad} press=${press} close=${() => setPad(null)} />`}
