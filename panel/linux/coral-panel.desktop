@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Coral Panel
+Comment=Tam ekran ev paneli
+Exec=/opt/coral-panel/linux/oturum.sh
+Type=Application
+DesktopNames=labwc

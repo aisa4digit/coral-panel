@@ -1,0 +1,15 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.log
+
+# Personal settings and secrets
+.env
+.env.*
+config.json
+config.json.bak
+secrets.json
+secrets.json.bak
+*.key
+*.pem
+.claude/
