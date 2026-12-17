@@ -3,6 +3,7 @@
   "productName": "Coral Panel",
   "version": "0.1.0",
   "private": true,
+  "license": "Unlicense",
   "description": "Always-on home panel for a laptop screen",
   "main": "main/main.js",
   "type": "commonjs",

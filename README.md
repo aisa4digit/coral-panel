@@ -22,6 +22,7 @@ The screenshots use the built-in sample data.
 - [How it works](#how-it-works)
 - [Server scripts](#server-scripts)
 - [Guide for contributors and AI agents](#guide-for-contributors-and-ai-agents)
+- [License](#license)
 
 ## Quick start
 
@@ -182,3 +183,7 @@ sudo DOMAIN=cloud.example.com bash server/publish-nextcloud.sh
 - Do not commit tokens, addresses, host names or personal data. Use `example.com` in samples.
 
 **Before you finish:** run `npm test` in `panel/`. Run `npm run smoke` after UI changes, but only where opening a window is acceptable.
+
+## License
+
+Public domain under [the Unlicense](LICENSE). Use, copy, change, sell or share it in any way, with or without credit. The dependencies installed by `npm ci`, such as Electron and the Inter font, keep their own licenses.
