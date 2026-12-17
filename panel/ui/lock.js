@@ -4,7 +4,7 @@ import { Status } from './menu.js';
 import { Backdrop, Valley } from './scenes.js';
 
 // ---------- saat ----------
-// Her rakam aynı genişlikte bir kutuda durur. Böylece 1 ile 8 arasındaki fark saati yerinden oynatmaz.
+// Every digit sits in a box of the same width, so the difference between 1 and 8 does not shift the clock.
 const Cells = ({ value }) => html`<span class="cells num">${[...value].map((c, i) => html`<i key=${i} class=${c === ':' ? 'colon' : ''}>${c}</i>`)}</span>`;
 
 function Hands({ now, seconds }) {
@@ -28,8 +28,8 @@ function Time({ now, lock }) {
   return html`<span class=${`time ${seconds ? 'long' : ''}`} aria-label=${clock(now)}><${Cells} value=${clock(now) + seconds} /></span>`;
 }
 
-// ---------- müzik ----------
-// Komuttan sonra yeni durum gelene kadar düğme hemen tepki verir.
+// ---------- music ----------
+// After a command the button reacts at once, before the new state arrives.
 let guess = null;
 export function toggleMusic() {
   const s = store.state.spotify;
@@ -45,15 +45,15 @@ function Song({ now, lock }) {
   if (!lock.song || !s?.title) return null;
   const playing = musicGuess?.of === s ? musicGuess.playing : s.playing;
   const position = Math.min(s.duration || 0, (s.position || 0) + (s.playing ? now - s.at : 0));
-  // Şarkıya tıklamak ekranı açmaz, çalmayı durdurur ya da sürdürür.
+  // Clicking the song does not unlock the screen. It pauses or resumes playback.
   const press = action => event => { event.stopPropagation(); action(); };
   return html`<div class=${`playing ${playing ? '' : 'paused'}`}>
-    <div class="line"><button tabindex="-1" class="track" aria-label=${playing ? 'Müziği duraklat' : 'Müziği çal'} onClick=${press(toggleMusic)}>${lock.cover && s.cover && s.cover === art?.url && html`<img src=${art.image} alt="" />`}<span class="cut"><b>${s.title}</b> ${s.artist}</span></button>
-      ${lock.controls && html`<span class="keys"><button tabindex="-1" aria-label="Önceki şarkı" onClick=${press(() => call('spotify', 'previous'))}><${Icon} name="previous" /></button><button tabindex="-1" aria-label=${playing ? 'Duraklat' : 'Çal'} onClick=${press(toggleMusic)}><${Icon} name=${playing ? 'pause' : 'play'} size=${28} /></button><button tabindex="-1" aria-label="Sonraki şarkı" onClick=${press(() => call('spotify', 'next'))}><${Icon} name="next" /></button></span>`}</div>
+    <div class="line"><button tabindex="-1" class="track" aria-label=${playing ? 'Pause music' : 'Play music'} onClick=${press(toggleMusic)}>${lock.cover && s.cover && s.cover === art?.url && html`<img src=${art.image} alt="" />`}<span class="cut"><b>${s.title}</b> ${s.artist}</span></button>
+      ${lock.controls && html`<span class="keys"><button tabindex="-1" aria-label="Previous song" onClick=${press(() => call('spotify', 'previous'))}><${Icon} name="previous" /></button><button tabindex="-1" aria-label=${playing ? 'Pause' : 'Play'} onClick=${press(toggleMusic)}><${Icon} name=${playing ? 'pause' : 'play'} size=${28} /></button><button tabindex="-1" aria-label="Next song" onClick=${press(() => call('spotify', 'next'))}><${Icon} name="next" /></button></span>`}</div>
     <span class="thread"><i style=${{ transform: `scaleX(${s.duration ? position / s.duration : 0})` }}></i></span></div>`;
 }
 
-// ---------- yüz ----------
+// ---------- face ----------
 function Back({ now, lock }) {
   const { config, weather, spotify, art } = useStore('config', 'weather', 'spotify', 'art');
   const image = lock.back === 'cover' && spotify?.title && spotify.cover === art?.url && art?.image;
@@ -65,7 +65,7 @@ function Back({ now, lock }) {
 export function LockFace({ lock }) {
   const { weather, calendar, config } = useStore('weather', 'calendar', 'config');
   const now = useNow(1000);
-  // İsteyen için: içerik her dakika biraz yer değiştirir, aynı pikseller saatlerce yanmaz.
+  // Optional: the content moves a little every minute, so the same pixels are not lit for hours.
   const minute = Math.floor(now / 60000);
   const shift = lock.drift ? { transform: `translate(${((minute * 37) % 120) - 60}px, ${((minute * 23) % 60) - 30}px)` } : undefined;
   const next = lock.event && calendar?.events?.find(e => e.at > now || e.allDay);
@@ -83,15 +83,15 @@ export function LockFace({ lock }) {
   </div>`;
 }
 
-// ---------- şifre ----------
+// ---------- PIN ----------
 function Pad({ length, digits, wrong, wait, press, close }) {
-  return html`<div class="pad" role="dialog" aria-label="Şifre" onClick=${e => e.stopPropagation()}>
-    <span class="hint">${wait ? `${wait} saniye bekle` : wrong ? 'Yanlış şifre' : 'Şifre'}</span>
+  return html`<div class="pad" role="dialog" aria-label="PIN" onClick=${e => e.stopPropagation()}>
+    <span class="hint">${wait ? `${wait} seconds to wait` : wrong ? 'Wrong PIN' : 'PIN'}</span>
     <div key=${wrong} class=${`marks ${wrong ? 'shake' : ''}`}>${Array.from({ length }, (_, i) => html`<i class=${i < digits.length ? 'full' : ''}></i>`)}</div>
-    <div class="digits-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => html`<button tabindex="-1" onClick=${() => press(String(n))}>${n}</button>`)}<button tabindex="-1" class="plain-key" onClick=${close}>Vazgeç</button><button tabindex="-1" onClick=${() => press('0')}>0</button><button tabindex="-1" class="plain-key" aria-label="Son rakamı sil" onClick=${() => press('')}><${Icon} name="back" /></button></div></div>`;
+    <div class="digits-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => html`<button tabindex="-1" onClick=${() => press(String(n))}>${n}</button>`)}<button tabindex="-1" class="plain-key" onClick=${close}>Cancel</button><button tabindex="-1" onClick=${() => press('0')}>0</button><button tabindex="-1" class="plain-key" aria-label="Delete the last digit" onClick=${() => press('')}><${Icon} name="back" /></button></div></div>`;
 }
 
-// Kilit ekranını gösterir. Kapanınca seçilen animasyon bitene kadar yerinde kalır, altından panel görünür.
+// Shows the lock screen. After unlocking it stays until the chosen animation ends, with the panel visible underneath.
 export function LockLayer() {
   const { night, lockPreview, config, linked, remote } = useStore('night', 'lockPreview', 'config', 'linked');
   const { lock } = config;
@@ -151,7 +151,7 @@ export function LockLayer() {
     if (!active) return undefined;
     document.activeElement?.blur?.();
     const down = event => key.current(event);
-    // Boşluk tuşu bırakılınca odaktaki düğmeye de basılmış sayılmasın.
+    // Releasing the space key must not also press the focused button.
     const up = event => { if (event.key === ' ') event.preventDefault(); };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
@@ -165,7 +165,7 @@ export function LockLayer() {
     origin.current = { x: ((event.clientX - box.left) / box.width) * 1920, y: ((event.clientY - box.top) / box.height) * 1080 };
     if (pad) setPad(null); else open();
   };
-  return html`<div ref=${layer} class=${`night ${leaving ? `out out-${lock.open}` : ''}`} role="button" aria-label="Paneli aç" onClick=${click}
+  return html`<div ref=${layer} class=${`night ${leaving ? `out out-${lock.open}` : ''}`} role="button" aria-label="Open the panel" onClick=${click}
     style=${{ '--x': `${origin.current.x}px`, '--y': `${origin.current.y}px`, '--pace': `${length}ms` }}>
     <${LockFace} lock=${lock} />
     ${pad && active && html`<${Pad} length=${locked} ...${pad} press=${press} close=${() => setPad(null)} />`}

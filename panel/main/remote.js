@@ -1,7 +1,7 @@
 'use strict';
-// Paneli başka bir bilgisayardan yönetmek için küçük sunucu.
-// Yalnızca bu bilgisayarın kendi içinden (127.0.0.1) erişilir. Dışarıdan gelen bağlantı SSH tünelinden geçer,
-// üstüne her istekte dosyadaki anahtar aranır. Güvenlik duvarında yeni bir kapı açılmaz.
+// A small server for controlling the panel from another computer.
+// It is reachable only from this computer (127.0.0.1). Outside connections come through an SSH tunnel,
+// and every request must also carry the key from the file. No new port is opened in the firewall.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -16,7 +16,7 @@ function loadToken(file) {
   try {
     const token = fs.readFileSync(file, 'utf8').trim();
     if (/^[0-9a-f]{64}$/.test(token)) return token;
-  } catch { /* ilk açılış */ }
+  } catch { /* first start */ }
   const token = crypto.randomBytes(32).toString('hex');
   fs.writeFileSync(file, `${token}\n`, { mode: 0o600 });
   return token;
@@ -27,10 +27,10 @@ class Remote {
     this.port = port;
     this.state = state;
     this.call = call;
-    this.token = loadToken(path.join(dir, 'uzaktan.key'));
+    this.token = loadToken(path.join(dir, 'remote.key'));
     this.clients = new Set();
     this.server = http.createServer((req, res) => this.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }));
-    this.server.on('error', error => console.error('[uzaktan]', error.message));
+    this.server.on('error', error => console.error('[remote]', error.message));
   }
 
   start() {
@@ -59,7 +59,7 @@ class Remote {
   async handle(req, res) {
     const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
     const reply = (status, body = '', type = 'text/plain; charset=utf-8') => { res.writeHead(status, { ...headers, 'content-type': type }); res.end(body); };
-    // Başka bir alan adını bu adrese yönlendiren siteler içeri giremesin.
+    // Keeps out sites that point another domain name at this address.
     if (!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(req.headers.host || '')) return reply(403);
     const { pathname } = new URL(req.url, 'http://127.0.0.1');
 

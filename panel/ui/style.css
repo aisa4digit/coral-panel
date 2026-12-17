@@ -107,7 +107,7 @@ main{position:absolute;inset:0 0 80px;overflow:hidden}
 .meter{display:grid;grid-template-columns:104px minmax(0,1fr) 144px;align-items:center;gap:16px}
 .meter .num{text-align:right;font-size:22px}
 .lines{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0}
-/* Sığmayan satırlar yarım görünmek yerine gizli ikinci sütuna kayar. */
+/* Rows that do not fit move to a hidden second column instead of being cut in half. */
 .fit{flex:1;min-height:0;display:flex;flex-flow:column wrap;overflow:hidden}
 .fit>*{width:100%}
 .feed{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 20px;padding:11px 0;border-top:1px solid var(--line);flex:none}
@@ -148,7 +148,7 @@ main{position:absolute;inset:0 0 80px;overflow:hidden}
 @keyframes drift{from{transform:none}33%{transform:translate3d(5%,7%,0) rotate(4deg) scale(1.08)}66%{transform:translate3d(-5%,-4%,0) rotate(-3deg) scale(1.14)}to{transform:translate3d(3%,-8%,0) rotate(5deg) scale(1.05)}}
 .spotify.ambient{border-radius:24px;background:color-mix(in srgb,var(--art) 70%,#0b0b0c);isolation:isolate;overflow:hidden;--side:min(58cqw,118cqh);grid-template-columns:minmax(0,1fr) calc(var(--side)*.62);column-gap:20px;text-shadow:0 1px 18px rgba(0,0,0,.4)}
 .spotify.ambient.bare{grid-template-columns:minmax(0,1fr)}
-/* Akan zemin ayrı katmanda çizilir, kartın yuvarlak köşesi onu her zaman kesmez. */
+/* The moving backdrop is drawn on its own layer, and the card's rounded corner does not always clip it. */
 .air{position:absolute;inset:0;z-index:-1;overflow:hidden;clip-path:inset(0 round 24px)}
 .spotify.ambient .keys{margin-left:-18px}
 .air img{position:absolute;right:0;top:0;width:var(--side);height:100%;object-fit:cover;mask:linear-gradient(270deg,#000 48%,transparent 98%);animation:appear-soft .9s both}
@@ -269,7 +269,7 @@ main{position:absolute;inset:0 0 80px;overflow:hidden}
 .digits-pad{flex:1;width:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:10px}
 .digits-pad button{font-size:30px;min-height:0;padding:0;border-radius:22px;display:flex;align-items:center;justify-content:center}
 .digits-pad .plain-key{background:transparent;font-size:18px}
-/* Açılışlar: kilit ekranı çekilir, altındaki panel görünür. */
+/* Unlock animations: the lock screen moves away and shows the panel underneath. */
 @property --hole{syntax:'<length>';inherits:false;initial-value:0px}
 .night.out{pointer-events:none;animation:out-fade var(--pace) cubic-bezier(.5,0,.2,1) both}
 .night.out-lift{animation-name:out-lift}
@@ -286,7 +286,7 @@ main{position:absolute;inset:0 0 80px;overflow:hidden}
 @keyframes out-curtain{to{--hole:1030px}}
 @keyframes out-blinds{to{--hole:137px}}
 
-/* Tasarruf modu: süs animasyonları kapanır, kilit ekranının açılışı seçildiği gibi kalır. */
+/* Power saver: decorative animations are off and the unlock animation stays as chosen. */
 .calm .screen :not(.night,.marks,.block,.landing){animation-duration:1ms!important;transition-duration:1ms!important}
 .calm .screen .haze.haze{animation:none!important}
 
@@ -342,7 +342,7 @@ h3{margin:26px 0 8px;font-size:22px;font-weight:600}
 .remote .screen{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--fit))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-/* Yayın sayfası */
+/* Stream page */
 .studio-live{display:grid;grid-template-columns:300px minmax(0,1fr) 430px;grid-template-rows:minmax(0,1fr) 300px;gap:20px;height:100%}
 .studio-live.alone{grid-template-columns:minmax(0,1fr) 430px;grid-template-rows:minmax(0,1fr)}
 .studio-live .talkbox{grid-column:3;grid-row:1/-1}
@@ -366,7 +366,7 @@ h3{margin:26px 0 8px;font-size:22px;font-weight:600}
 .voice{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,1.5fr) 70px;gap:16px;align-items:center;min-height:68px;flex:none;font-size:22px}
 .voice.muted>:not(button){opacity:.5}
 
-/* Sistem ve fare sekmeleri */
+/* System and mouse tabs */
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 28px;font-size:22px}
 .facts>:nth-child(odd){color:var(--mute)}
 .trypad{height:150px;border-radius:20px;background:rgba(11,11,12,.6);display:flex;align-items:center;justify-content:center;color:var(--mute);flex:none}

@@ -1,7 +1,7 @@
-// Ekran sürücüsü bir kareyi reddedince pencere yöneticisi sonsuza dek bekleyebiliyor: panel çalışır ama görüntü donar.
-// Burada birkaç saniyede bir tek bir piksel değiştirilir. Kareler gelmiyorsa ana sürece haber verilir, o da ekranı canlandırır.
+// If the display driver rejects a frame, the window manager may wait forever: the panel runs but the picture is frozen.
+// A single pixel changes every few seconds here. If frames do not arrive, the main process is told and revives the screen.
 const EVERY = 4000;
-const MISSES = 2; // art arda bu kadar yoklamada kare gelmezse görüntü donmuş sayılır
+const MISSES = 2; // the picture counts as frozen after this many checks in a row without a frame
 
 export function watchFrames(report) {
   const dot = document.createElement('i');

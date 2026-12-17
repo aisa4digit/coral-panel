@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useThrottled, Slider } from './lib.js';
 
-// ---------- ayar alanları ----------
+// ---------- option fields ----------
 const Flip = ({ on, label, onClick }) => html`<button class=${`flip ${on ? 'yes' : ''}`} role="switch" aria-checked=${on} aria-label=${label} onClick=${onClick}><i></i></button>`;
 
 function Words({ field, value, set }) {
@@ -12,9 +12,9 @@ function Words({ field, value, set }) {
 
 export const Pick = ({ name, value, choices, set }) => html`<div class="chips" role="radiogroup" aria-label=${name}>${Object.entries(choices).map(([key, label]) => html`<button key=${key} role="radio" aria-checked=${value === key} class=${value === key ? 'white' : ''} onClick=${() => set(key)}>${label}</button>`)}</div>`;
 
-const amountText = (f, value) => (f.tenths ? `${(value / 10).toFixed(1).replace('.', ',')} sn` : f.times ? `${(value / 10).toFixed(1).replace('.', ',')}×` : f.unit === '%' ? `%${value}` : `${value}${f.unit}`);
+const amountText = (f, value) => (f.tenths ? `${(value / 10).toFixed(1)} s` : f.times ? `${(value / 10).toFixed(1)}×` : f.unit === '%' ? `${value}%` : `${value}${f.unit}`);
 
-// Tanımdaki her seçenek, türüne uygun denetimle çizilir. sources: gizlenebilir öğelerin listesi
+// Each option in the definition is drawn with a matching control. sources: the list of items that can be hidden
 export function Field({ field: f, value, set, sources }) {
   if (f.type === 'long') return null;
   if (f.type === 'bool') return html`<div class="opt"><span class="grow">${f.name}</span><${Flip} on=${value} label=${f.name} onClick=${() => set(!value)} /></div>`;

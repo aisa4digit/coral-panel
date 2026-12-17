@@ -1,20 +1,20 @@
-// Parmağı birebir takip eden, bırakınca yay gibi yerine oturan kaydırma.
-// Konumlar sayfa birimindedir: 0 ilk sayfa, 1 ikinci sayfa.
-const OMEGA = 12;        // yay sertliği, yaklaşık 0,45 saniyede yumuşakça oturur
-const QUIET = 90;        // bu kadar ms olay gelmezse parmak kalkmış sayılır
+// Scrolling that follows the finger exactly and settles like a spring when released.
+// Positions are in pages: 0 is the first page, 1 is the second.
+const OMEGA = 12;        // spring stiffness, settles softly in about 0.45 seconds
+const QUIET = 90;        // the finger counts as lifted after this many ms without events
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Sahneler bu değerleri okuyarak sayfayla birlikte kayar ve hareket varken tam hızda çizilir.
-// saving: güç modu tasarruftayken süs animasyonları durur.
+// Scenes read these values to slide with the page and to draw at full speed while there is movement.
+// saving: decorative animations stop while the power mode is power saver.
 export const motion = { page: 0, busyUntil: 0, pointerX: 0.5, pointerY: 0.5, follow: true, saving: false, touchedUntil: 0 };
 export const stir = (ms = 6000) => { motion.busyUntil = Math.max(motion.busyUntil, performance.now() + ms); };
 
-// Hassasiyet 1 ile 10 arasındadır. Sayfanın parmağı ne kadar izleyeceğini ve ne zaman geçeceğini belirler.
+// Sensitivity is between 1 and 10. It sets how closely the page follows the finger and when it changes.
 export const feel = level => ({ gain: 0.7 + level * 0.1, threshold: 0.42 - level * 0.025, flick: 2.2 - level * 0.15, least: 0.16 - level * 0.012 });
 
 export class Pager {
-  // size: bir sayfalık yol (px), slack: bu kadar px'ten kısa kıpırtılar hiç sayılmaz
-  // tune: parmak hareketinin kaç katı kayılacağını ve geçiş eşiklerini verir
+  // size: distance of one page (px), slack: movements shorter than this many px are ignored
+  // tune: gives the multiplier for finger movement and the thresholds for changing pages
   constructor({ size, slack = 12, tune, count, index = 0, apply, onTarget, onSettle }) {
     Object.assign(this, { size, slack, tune, count, apply, onTarget, onSettle });
     this.position = index;
@@ -27,7 +27,7 @@ export class Pager {
     this.pending = 0;
   }
 
-  // Bu yönde gidilecek bir sayfa var mı?
+  // Is there a page to go to in this direction?
   room(direction) {
     const next = this.target + Math.sign(direction);
     return next >= 0 && next < this.count();
@@ -39,7 +39,7 @@ export class Pager {
     const size = Math.abs(delta);
     this.lastEvent = now;
     if (this.ignoring) {
-      // Sayfa geçildikten sonra gelen atalet olayları yeni hareket sayılmaz. Belirgin yeni bir itiş sayılır.
+      // Inertia events after a page change do not count as a new movement. A clear new push does.
       const fresh = gap > 140 || (now - this.committedAt > 450 && size > 24 && size > this.lastSize * 2.2);
       this.lastSize = size;
       if (!fresh) return;
@@ -73,18 +73,18 @@ export class Pager {
   release() {
     clearTimeout(this.timer);
     if (this.mode !== 'drag') return;
-    // Ya yeterince uzağa çekilmiş ya da aynı yöne belirgin hızla itilmiş olmalı.
+    // It must be pulled far enough or pushed in the same direction with clear speed.
     const part = this.travel / this.size;
     const { threshold, flick, least } = this.feel;
     const pushed = Math.abs(part) > least && Math.abs(this.velocity) > flick && Math.sign(this.velocity) === Math.sign(part);
     const step = Math.abs(part) > threshold || pushed ? Math.sign(part) : 0;
     const next = Math.max(0, Math.min(this.count() - 1, this.base + step));
-    // Uçlarda yavaşlatılmış konumdan devam eder, sıçramaz.
+    // At the ends it continues from the slowed position without jumping.
     this.position = this.shown();
     this.mode = 'spring';
     this.ignoring = true;
     this.committedAt = performance.now();
-    // Hız hedefi aşacak kadar büyük olamaz, böylece sayfa ileri geri sallanmaz.
+    // The speed cannot be high enough to overshoot the target, so the page does not swing back and forth.
     const left = next - this.position;
     this.velocity = Math.sign(this.velocity) === Math.sign(left) ? Math.sign(left) * Math.min(Math.abs(this.velocity), OMEGA * Math.abs(left)) : 0;
     this.aim(next);
@@ -116,7 +116,7 @@ export class Pager {
     this.schedule();
   }
 
-  // Sürüklerken ekranda görünen konum. İlk ve son sayfada lastik gibi direnir.
+  // The position seen on screen while dragging. It resists like rubber on the first and last page.
   shown() {
     if (this.mode !== 'drag') return this.position;
     const raw = this.base + this.travel / this.size;
@@ -137,7 +137,7 @@ export class Pager {
     this.clock = now;
     if (this.mode === 'drag') { this.apply(this.shown()); return; }
     if (this.mode !== 'spring') return;
-    // Kritik sönümlü yayın kesin çözümü. Kare atlansa bile titremez.
+    // Exact solution of a critically damped spring. It does not shake even when frames are skipped.
     const x = this.position - this.target;
     const c = this.velocity + OMEGA * x;
     const e = Math.exp(-OMEGA * dt);

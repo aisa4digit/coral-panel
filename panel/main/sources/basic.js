@@ -1,5 +1,5 @@
 'use strict';
-// Anahtar gerektirmeyen kaynaklar: sistem, hava durumu, site kontrolü, takvim.
+// Sources that need no key: system, weather, site check, calendar.
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const ICAL = require('ical.js');
@@ -44,11 +44,11 @@ async function temperature() {
       if ((await fs.readFile(`${root}/${zone}/type`, 'utf8')).trim() !== 'x86_pkg_temp') continue;
       return Math.round(Number(await fs.readFile(`${root}/${zone}/temp`, 'utf8')) / 1000);
     }
-  } catch { /* algılayıcı yok */ }
+  } catch { /* no sensor */ }
   return null;
 }
 
-// Docker'a yetki gerekmeden kapsayıcıların toplam belleğini cgroup üzerinden okur.
+// Reads the total memory of the containers through cgroup, without needing access to Docker.
 async function dockerMemory() {
   const root = '/sys/fs/cgroup/system.slice';
   let sum = 0;
@@ -58,7 +58,7 @@ async function dockerMemory() {
       const stat = await fs.readFile(`${root}/${name}/memory.stat`, 'utf8').catch(() => '');
       sum += Number(/^anon (\d+)/m.exec(stat)?.[1] || 0);
     }
-  } catch { /* Linux değil */ }
+  } catch { /* not Linux */ }
   return sum;
 }
 
@@ -74,8 +74,8 @@ async function system() {
 
 // ---------- hava durumu (Open-Meteo, CC BY 4.0) ----------
 const SKY = [
-  [[0, 1], 'açık'], [[2], 'parçalı bulutlu'], [[3], 'bulutlu'], [[45, 48], 'sisli'], [[51, 53, 55, 56, 57], 'çiseleme'],
-  [[61, 63, 65, 66, 67], 'yağmur'], [[71, 73, 75, 77], 'kar'], [[80, 81, 82], 'sağanak'], [[85, 86], 'kar sağanağı'], [[95, 96, 99], 'fırtına'],
+  [[0, 1], 'clear'], [[2], 'partly cloudy'], [[3], 'cloudy'], [[45, 48], 'foggy'], [[51, 53, 55, 56, 57], 'drizzle'],
+  [[61, 63, 65, 66, 67], 'rain'], [[71, 73, 75, 77], 'snow'], [[80, 81, 82], 'showers'], [[85, 86], 'snow showers'], [[95, 96, 99], 'thunderstorm'],
 ];
 const sky = code => SKY.find(([codes]) => codes.includes(code))?.[1] || '';
 
@@ -97,12 +97,12 @@ async function weather({ lat, lon }) {
 }
 
 async function findPlace(name) {
-  const q = new URLSearchParams({ name: String(name).slice(0, 60), count: '5', language: 'tr', format: 'json' });
+  const q = new URLSearchParams({ name: String(name).slice(0, 60), count: '5', language: 'en', format: 'json' });
   const raw = await getJson(`https://geocoding-api.open-meteo.com/v1/search?${q}`);
   return (raw.results || []).map(r => ({ name: r.name, detail: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }));
 }
 
-// ---------- site ve servisler ----------
+// ---------- site and services ----------
 async function probe(url) {
   const start = performance.now();
   try {
@@ -132,7 +132,7 @@ function parseCalendar(source, now = new Date(), days = 14) {
   const end = new Date(now.getTime() + days * 86400000);
   const out = [];
   const add = (event, start, finish) => {
-    if (finish > now && start < end) out.push({ title: String(event.summary || 'Adsız').slice(0, 120), at: start.getTime(), allDay: event.startDate.isDate });
+    if (finish > now && start < end) out.push({ title: String(event.summary || 'Untitled').slice(0, 120), at: start.getTime(), allDay: event.startDate.isDate });
   };
   const events = root.getAllSubcomponents('vevent').map(c => new ICAL.Event(c));
   for (const event of events) {
@@ -143,7 +143,7 @@ function parseCalendar(source, now = new Date(), days = 14) {
     }
     for (const other of events) if (other.isRecurrenceException() && other.uid === event.uid) event.relateException(other);
     const each = event.iterator();
-    // Çok eski tekrarlarda sonsuz döngüye girmemek için üst sınır.
+    // Upper limit that avoids an endless loop on very old recurring events.
     for (let next = each.next(), i = 0; next && i < 5000; next = each.next(), i++) {
       const o = event.getOccurrenceDetails(next);
       if (o.startDate.toJSDate() >= end) break;
@@ -159,7 +159,7 @@ async function calendar(urls) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return parseCalendar(await res.text());
   }));
-  if (urls.length && results.every(r => r.status === 'rejected')) throw new Error('Takvim okunamadı');
+  if (urls.length && results.every(r => r.status === 'rejected')) throw new Error('Could not read the calendar');
   return results.flatMap(r => r.value || []).sort((a, b) => a.at - b.at).slice(0, 12);
 }
 

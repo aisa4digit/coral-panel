@@ -1,7 +1,7 @@
 import { html, useEffect, useRef } from './lib.js';
 
-// Albüm kapağından yumuşak bir zemin çizer. Bulanıklık küçük bir tuvalde bir kez hesaplanır,
-// büyütme ve yavaş salınım ekran kartına kalır. Böylece her karede ağır bir süzgeç çalışmaz.
+// Draws a soft backdrop from the album cover. The blur is computed once on a small canvas,
+// while scaling and slow drifting are left to the GPU. No heavy filter runs on every frame.
 const SIZE = 72;
 
 export function Haze({ image, moving }) {
@@ -13,7 +13,7 @@ export function Haze({ image, moving }) {
       const g = canvas.current?.getContext('2d');
       if (!alive || !g) return;
       g.filter = 'blur(7px) saturate(1.35)';
-      // Kenarlar kararmasın diye resim tuvalden taşacak biçimde çizilir.
+      // The image is drawn larger than the canvas so that the edges do not darken.
       g.drawImage(picture, -14, -14, SIZE + 28, SIZE + 28);
     };
     picture.src = image;

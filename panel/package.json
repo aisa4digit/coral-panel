@@ -3,7 +3,7 @@
   "productName": "Coral Panel",
   "version": "0.1.0",
   "private": true,
-  "description": "Laptop ekranında 7/24 çalışan ev paneli",
+  "description": "Always-on home panel for a laptop screen",
   "main": "main/main.js",
   "type": "commonjs",
   "scripts": {

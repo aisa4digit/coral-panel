@@ -1,5 +1,5 @@
 'use strict';
-// Hesap bağlantısı gerektiren kaynaklar: GitHub, Spotify ve Twitch.
+// Sources that need a linked account: GitHub, Spotify and Twitch.
 const crypto = require('node:crypto');
 const http = require('node:http');
 
@@ -9,7 +9,7 @@ async function githubApi(token, path) {
     signal: AbortSignal.timeout(15000),
     headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'home-panel', authorization: `Bearer ${token}` },
   });
-  if (res.status === 401) throw new Error('GitHub anahtarı geçersiz');
+  if (res.status === 401) throw new Error('The GitHub token is not valid');
   if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
   return res.json();
 }
@@ -32,13 +32,13 @@ function buildGithub(repos, now = new Date()) {
       if (day) day.count++;
       feed.push({ kind: 'commit', title: firstLine(c.commit.message), repo: r.name, at: at.getTime() });
     }
-    // Aynı iş akışının yalnızca son çalışması sayılır, eski hata sonra düzelmiş olabilir.
-    if (RUN(r.run) === 'failed') feed.push({ kind: 'failed', title: `${r.run.name} başarısız oldu`, repo: r.name, at: Date.parse(r.run.updated_at) });
+    // Only the latest run of each workflow counts, because an old failure may have been fixed since.
+    if (RUN(r.run) === 'failed') feed.push({ kind: 'failed', title: `${r.run.name} failed`, repo: r.name, at: Date.parse(r.run.updated_at) });
     for (const i of r.issues) feed.push({ kind: i.pull_request ? 'pr' : 'issue', title: firstLine(i.title), repo: r.name, at: Date.parse(i.created_at) });
   }
   return {
     repos: repos.map(r => ({
-      name: r.name, last: firstLine(r.commits[0]?.commit.message) || 'Bu hafta commit yok', run: RUN(r.run), runName: r.run?.name || '', branch: r.run?.head_branch || '', runAt: r.run ? Date.parse(r.run.updated_at) : 0,
+      name: r.name, last: firstLine(r.commits[0]?.commit.message) || 'No commits this week', run: RUN(r.run), runName: r.run?.name || '', branch: r.run?.head_branch || '', runAt: r.run ? Date.parse(r.run.updated_at) : 0,
       prs: r.issues.filter(i => i.pull_request).length, issues: r.issues.filter(i => !i.pull_request).length,
     })),
     feed: feed.sort((a, b) => (b.kind === 'failed') - (a.kind === 'failed') || b.at - a.at).slice(0, 12),
@@ -50,7 +50,7 @@ async function github(token, names) {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
   const settled = await Promise.allSettled(names.map(async full => {
     const [commits, runs, issues] = await Promise.all([
-      // Boş depo 409 döndürür, bu bir hata değildir.
+      // An empty repository returns 409, which is not an error.
       githubApi(token, `/repos/${full}/commits?since=${since}&per_page=100`).catch(e => { if (/409/.test(e.message)) return []; throw e; }),
       githubApi(token, `/repos/${full}/actions/runs?per_page=1`).catch(() => ({ workflow_runs: [] })),
       githubApi(token, `/repos/${full}/issues?state=open&per_page=100`).catch(() => []),
@@ -62,7 +62,7 @@ async function github(token, names) {
   return { ...buildGithub(ok), missing: names.filter((_, i) => settled[i].status === 'rejected') };
 }
 
-// ---------- Spotify (PKCE, yalnızca uzaktan kumanda) ----------
+// ---------- Spotify (PKCE, remote control only) ----------
 const SPOTIFY_PORT = 43879;
 const REDIRECT = `http://127.0.0.1:${SPOTIFY_PORT}/callback`;
 const SCOPES = 'user-read-playback-state user-modify-playback-state';
@@ -88,13 +88,13 @@ class Spotify {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (body.error === 'invalid_grant') this.unlink();
-      throw new Error('Spotify oturumu açılamadı');
+      throw new Error('Could not open the Spotify session');
     }
     this.token = { value: body.access_token, until: Date.now() + (body.expires_in - 60) * 1000 };
     if (body.refresh_token) this.secrets.set('spotifyRefresh', body.refresh_token);
   }
 
-  // Tarayıcıda açılacak giriş adresini döndürür. Yanıtı yalnızca bu bilgisayardan bekler.
+  // Returns the login address to open in the browser. Waits for the reply only from this computer.
   async login(onDone) {
     this.server?.close();
     const verifier = crypto.randomBytes(48).toString('base64url');
@@ -108,13 +108,13 @@ class Spotify {
       let error = null;
       try {
         const code = url.searchParams.get('code');
-        if (!code) throw new Error('Spotify izni verilmedi');
+        if (!code) throw new Error('Spotify permission was not granted');
         await this.exchange({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: verifier });
       } catch (e) {
         error = e;
       }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' });
-      res.end(`<!doctype html><meta charset="utf-8"><body style="background:#0b0b0c;color:#f6f6f8;font:24px sans-serif;display:grid;place-items:center;height:100vh;margin:0">${error ? 'Spotify bağlanamadı. Panelden yeniden dene.' : 'Spotify bağlandı. Bu sekmeyi kapatabilirsin.'}`);
+      res.end(`<!doctype html><meta charset="utf-8"><body style="background:#0b0b0c;color:#f6f6f8;font:24px sans-serif;display:grid;place-items:center;height:100vh;margin:0">${error ? 'Spotify could not be connected. Try again from the panel.' : 'Spotify is connected. You can close this tab.'}`);
       this.stopLogin();
       onDone(error);
     });
@@ -140,9 +140,9 @@ class Spotify {
   }
 
   async call(method, path, body) {
-    if (Date.now() < this.retryAt) throw new Error('Spotify biraz bekletiyor');
+    if (Date.now() < this.retryAt) throw new Error('Spotify asks to wait a moment');
     if (!this.token || Date.now() > this.token.until) {
-      // Aynı anda iki yenileme isteği, yenileme anahtarını geçersiz kılabilir.
+      // Two refresh requests at once could invalidate the refresh token.
       this.refreshing ||= this.exchange({ grant_type: 'refresh_token', refresh_token: this.secrets.get('spotifyRefresh') }).finally(() => { this.refreshing = null; });
       await this.refreshing;
     }
@@ -152,11 +152,11 @@ class Spotify {
     });
     if (res.status === 429) {
       this.retryAt = Date.now() + (Number(res.headers.get('retry-after')) || 30) * 1000;
-      throw new Error('Spotify biraz bekletiyor');
+      throw new Error('Spotify asks to wait a moment');
     }
     if (res.status === 401) this.token = null;
-    if (res.status === 404) throw new Error('Açık bir Spotify cihazı yok');
-    if (res.status === 403) throw new Error('Spotify bu işleme izin vermedi');
+    if (res.status === 404) throw new Error('There is no active Spotify device');
+    if (res.status === 403) throw new Error('Spotify did not allow this action');
     if (!res.ok) throw new Error(`Spotify HTTP ${res.status}`);
     const raw = await res.text();
     try { return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -168,7 +168,7 @@ class Spotify {
     const item = player?.item;
     if (!item) return { title: '', devices };
     const images = item.album?.images || item.images || [];
-    // Kapak karta yayıldığı için Spotify'daki en büyük boy (640 piksel) alınır.
+    // The cover fills the card, so Spotify's largest size (640 pixels) is used.
     const url = images.reduce((best, i) => (!best || (i.width || 0) > (best.width || 0) ? i : best), null)?.url || '';
     if (url && url !== this.art.url) this.art = { url, ...(await this.artwork(url).catch(() => ({ image: '', color: '#3a3a40' }))) };
     return {
@@ -187,9 +187,9 @@ class Spotify {
       case 'volume': return this.call('PUT', `/volume?volume_percent=${Math.min(100, Math.max(0, Math.round(Number(value)) || 0))}`);
       case 'seek': return this.call('PUT', `/seek?position_ms=${Math.max(0, Math.round(Number(value)) || 0)}`);
       case 'device':
-        if (!/^[A-Za-z0-9]{1,80}$/.test(String(value))) throw new Error('Geçersiz cihaz');
+        if (!/^[A-Za-z0-9]{1,80}$/.test(String(value))) throw new Error('Invalid device');
         return this.call('PUT', '', { device_ids: [value] });
-      default: throw new Error('Geçersiz işlem');
+      default: throw new Error('Invalid action');
     }
   }
 }
@@ -203,7 +203,7 @@ function parseIrc(line) {
   return { id: tags.id || crypto.randomUUID(), login: match[2], user: (tags['display-name'] || match[2]).slice(0, 40), text: body };
 }
 
-// Sohbeti hesapsız, salt okunur olarak dinler.
+// Follows the chat read-only, without an account.
 class TwitchChat {
   constructor(onChange) {
     this.onChange = onChange;
@@ -224,7 +224,7 @@ class TwitchChat {
   open() {
     const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
     this.ws = ws;
-    // Twitch beş dakikada bir yoklama gönderir. Daha uzun sessizlik bağlantının koptuğunu gösterir.
+    // Twitch sends a ping every five minutes. A longer silence means the connection is lost.
     const watch = () => {
       clearTimeout(this.alive);
       this.alive = setTimeout(() => {
@@ -246,7 +246,7 @@ class TwitchChat {
       let changed = false;
       for (const line of String(event.data).split('\r\n')) {
         if (line.startsWith('PING')) ws.send(line.replace('PING', 'PONG'));
-        // Yalnızca sunucunun kendi satırları sayılır, sohbette yazılan metin bunu tetikleyemez.
+        // Only the server's own lines count, so text typed in chat cannot trigger this.
         const order = /^(?:@(\S+) )?:tmi\.twitch\.tv (CLEARMSG|CLEARCHAT) #\S+(?: :(.*))?$/.exec(line);
         if (order) {
           const target = /(?:^|;)target-msg-id=([^;]+)/.exec(order[1] || '')?.[1];
@@ -287,7 +287,7 @@ class TwitchLive {
     if (!channel || !id || !secret) return { known: false, live: false };
     if (!this.token || Date.now() > this.token.until) {
       const res = await fetch('https://id.twitch.tv/oauth2/token', { method: 'POST', signal: AbortSignal.timeout(15000), body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'client_credentials' }) });
-      if (!res.ok) throw new Error('Twitch bilgileri geçersiz');
+      if (!res.ok) throw new Error('The Twitch details are not valid');
       const body = await res.json();
       this.token = { value: body.access_token, until: Date.now() + (body.expires_in - 300) * 1000 };
     }

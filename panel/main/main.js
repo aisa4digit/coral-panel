@@ -19,7 +19,7 @@ const DESIGN_HEIGHT = 1080;
 const UI = path.join(__dirname, '..', 'ui');
 
 app.commandLine.appendSwitch('password-store', 'basic');
-// Test penceresi ekran dışındadır, Windows onu örtülü sayıp uyutmasın.
+// The test window is off screen. Windows must not treat it as covered and put it to sleep.
 app.commandLine.appendSwitch('disable-features', `TouchpadOverscrollHistoryNavigation${SMOKE ? ',CalculateNativeWinOcclusion' : ''}`);
 if (DEMO && !SMOKE) app.setPath('userData', path.join(app.getPath('temp'), 'coral-panel-demo'));
 if (!DEMO && !SMOKE) app.setPath('userData', path.join(app.getPath('appData'), 'coral-panel'));
@@ -41,7 +41,7 @@ const ui = { page: 'home', bounds: null, sitesAt: 0 };
 let lastActivity = Date.now();
 let nightAuto = false;
 
-// ---------- durum yayını ----------
+// ---------- state updates ----------
 function publish(patch) {
   Object.assign(state, patch);
   if (window && !window.webContents.isDestroyed()) window.webContents.send('panel:state', patch);
@@ -49,7 +49,7 @@ function publish(patch) {
   if (obs && ('live' in patch || 'obs' in patch)) { placeLive(); previewObs(); }
 }
 
-// Önizleme kareleri bilgisayardaki pencereye seyrek gider, yoksa kendi görüntüsünü ağdan geri almakla uğraşır.
+// Preview frames go to the window on the PC less often, so that it does not keep fetching its own picture back over the network.
 let shotSent = 0;
 function publishShot(image) {
   if (image === state.obsShot) return;
@@ -76,7 +76,7 @@ function publishLinks() {
   });
 }
 
-// ---------- düzenli veri toplama ----------
+// ---------- regular polling ----------
 class Poller {
   constructor(name, interval, read, same = (a, b) => JSON.stringify(a) === JSON.stringify(b)) {
     this.same = same;
@@ -87,7 +87,7 @@ class Poller {
     this.run = 0;
   }
 
-  // Ayar değişince eski isteğin geç gelen yanıtı yeni veriyi ezmesin diye her tur numaralanır.
+  // Each round is numbered so that a late reply to an old request cannot overwrite new data after a settings change.
   async now() {
     clearTimeout(this.timer);
     const run = ++this.run;
@@ -97,10 +97,10 @@ class Poller {
       this.failures = 0;
     } catch (error) {
       this.failures++;
-      value = { ...(state[this.name] || {}), error: error.name === 'TimeoutError' || error.message === 'fetch failed' ? 'Bağlantı kurulamadı' : error.message };
+      value = { ...(state[this.name] || {}), error: error.name === 'TimeoutError' || error.message === 'fetch failed' ? 'Could not connect' : error.message };
     }
     if (run !== this.run) return;
-    // Değişmeyen veri ekranı boşuna yeniden çizdirmesin. Kullanıcı bir komut verdiyse yanıt her durumda gönderilir.
+    // Unchanged data should not redraw the screen. After a user command the reply is always sent.
     if (this.force || !this.same(value, state[this.name])) publish({ [this.name]: value });
     this.force = false;
     const base = this.interval();
@@ -131,7 +131,7 @@ const pollers = {
   live: new Poller('live', awake(MINUTE, 5 * MINUTE), () => (config.data.streamPlatform === 'kick' ? kick.readLive(config.data.kickChannel) : live.read(config.data.twitchChannel))),
 };
 
-// Aynı anda yalnızca seçili platformun sohbeti dinlenir.
+// Only the chat of the selected platform is followed at a time.
 function joinChat() {
   const { streamPlatform, twitchChannel, kickChannel } = config.data;
   chats[streamPlatform === 'kick' ? 'twitch' : 'kick'].join('');
@@ -139,7 +139,7 @@ function joinChat() {
   publish({ chat: chats[streamPlatform].messages });
 }
 
-// Kapak resmi yüzlerce kilobayttır. Şarkı durumuyla birlikte değil, yalnızca değişince gönderilir.
+// Cover images are hundreds of kilobytes. They are sent only when they change, not with the playback state.
 async function readSpotify() {
   if (!spotify.linked) return { setup: true };
   const value = await spotify.read();
@@ -147,7 +147,7 @@ async function readSpotify() {
   return value;
 }
 
-// Şarkı beklendiği gibi ilerliyorsa durum aynıdır, arayüz süreyi kendi sayar.
+// If the song advances as expected the state is the same. The UI counts the time itself.
 function samePlayback(a, b) {
   if (!a || !b) return a === b;
   const { position: p1, at: t1, ...one } = a;
@@ -160,14 +160,14 @@ function linkObs() {
   obs.connect({ host, port, password: secrets.get('obsPassword') });
 }
 
-// Yayındayken görüntü OBS'ten değil Kick'ten alınır, ana bilgisayara hiç yük binmez.
+// While live, the picture comes from Kick instead of OBS, so the main PC carries no extra load.
 const player = { base: 'https://player.kick.com/' };
 function kickUrl() {
   const { kickView, streamPlatform, kickChannel } = config.data;
   return kickView && streamPlatform === 'kick' && kickChannel && state.live.live ? `${player.base}${kickChannel}?autoplay=true&muted=true` : '';
 }
 
-// Yerleşim yalnızca yayın görüntüsü değişince yenilenir. Yoksa sayfa kayarken gizlenen site yeniden öne çıkardı.
+// The layout is refreshed only when the stream picture changes. Otherwise a site hidden during a swipe would come back to the front.
 let placedKick = '';
 function placeLive() {
   const url = kickUrl();
@@ -176,11 +176,11 @@ function placeLive() {
   placeViews();
 }
 
-// Önizleme yalnızca yayın sayfası açıkken istenir, ana bilgisayar boşuna kare üretmez.
+// The preview is requested only while the stream page is open, so the main PC never renders frames for nothing.
 function previewObs() {
   const page = config.data.pages.find(p => p.id === ui.page);
   let seconds = !state.night && page?.type === 'stream' && !kickUrl() ? config.data.obsPreview : 0;
-  // Yayın ya da kayıt sürerken akıcı önizleme oyunun kare süresini bozmasın.
+  // During a stream or recording, the smooth preview must not disturb the game's frame times.
   if (seconds && (state.obs.stream?.on || state.obs.record?.on)) seconds = Math.max(2, seconds);
   if (seconds !== (obs.every || 0)) obs.preview(seconds);
 }
@@ -189,16 +189,16 @@ function panelMemory() {
   return Math.max(0, app.getAppMetrics().reduce((sum, m) => sum + m.memory.workingSetSize * 1024, 0) - views.memory());
 }
 
-// Albüm kapağını panele gömer ve Spotify'daki gibi kapağın baskın rengini çıkarır.
+// Embeds the album cover in the panel and extracts its dominant color, as Spotify does.
 async function artwork(url) {
   const host = new URL(url).hostname;
-  if (!/(?:^|\.)(?:scdn\.co|spotifycdn\.com)$/.test(host)) throw new Error('Bilinmeyen kapak adresi');
+  if (!/(?:^|\.)(?:scdn\.co|spotifycdn\.com)$/.test(host)) throw new Error('Unknown cover address');
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
   const image = nativeImage.createFromBuffer(bytes);
-  if (image.isEmpty()) throw new Error('Kapak okunamadı');
-  // Resim yeniden sıkıştırılmadan, geldiği gibi gömülür.
+  if (image.isEmpty()) throw new Error('Could not read the cover');
+  // The image is embedded as received, without recompression.
   const type = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
   return { image: `data:${type};base64,${bytes.toString('base64')}`, color: dominant(image.resize({ width: 16, height: 16 }).toBitmap()) };
 }
@@ -214,26 +214,26 @@ function dominant(bgra) {
     r += pr * weight; g += pg * weight; b += pb * weight; sum += weight;
   }
   if (!sum) return '#3a3a40';
-  // Beyaz yazı okunabilsin diye renk koyulaştırılır.
+  // The color is darkened so that white text stays readable.
   const rgb = [r / sum, g / sum, b / sum];
   const scale = Math.min(1, 105 / Math.max(...rgb, 1));
   return `#${rgb.map(v => Math.round(v * scale).toString(16).padStart(2, '0')).join('')}`;
 }
 
-// ---------- gece, imleç ve boşta kalma ----------
+// ---------- night, cursor and idle ----------
 const inNight = (hour, from, to) => (from === to ? false : from < to ? hour >= from && hour < to : hour >= from || hour < to);
 
 function setNight(on, auto = false) {
   if (state.night === on) return;
   nightAuto = on && auto;
-  // Açılış animasyonu bitmeden site katmanı kilit ekranının üstüne çıkmasın.
+  // The site layer must not rise above the lock screen before the unlock animation ends.
   const delay = on || config.data.lock.open === 'none' ? 0 : config.data.lock.pace * 100 + 120;
   ui.sitesAt = Date.now() + delay;
   if (delay) setTimeout(placeViews, delay + 10);
   publish({ night: on });
   placeViews();
   previewObs();
-  control.setBrightness(on ? config.data.nightBrightness : config.data.brightness).catch(error => console.error('[parlaklık]', error.message));
+  control.setBrightness(on ? config.data.nightBrightness : config.data.brightness).catch(error => console.error('[brightness]', error.message));
   applyProfile();
   if (!on) {
     lastActivity = Date.now();
@@ -241,14 +241,14 @@ function setNight(on, auto = false) {
   }
 }
 
-// Tasarruf modunda ekran kartı yavaşlar ve animasyonlar takılır. Bu yüzden yalnızca gece kullanılır.
+// In power saver mode the GPU slows down and animations stutter, so it is used only at night.
 function applyProfile() {
   const profile = state.night && config.data.nightSaver ? 'power-saver' : config.data.profile;
-  control.setProfile(profile).catch(error => console.error('[güç modu]', error.message));
+  control.setProfile(profile).catch(error => console.error('[power mode]', error.message));
   if (state.control?.profile) publish({ control: { ...state.control, profile } });
 }
 
-// İmleci yalnızca gerçek fare hareketi geri getirir. Kaydırma ve klavye paneli uyanık tutar ama imleci göstermez.
+// Only real mouse movement brings the cursor back. Scrolling and keys keep the panel awake but do not show the cursor.
 function activity(moved = true) {
   lastActivity = Date.now();
   if (state.cursorHidden && moved) {
@@ -257,15 +257,15 @@ function activity(moved = true) {
   }
 }
 
-// Arayüz kare alamadığını bildirince ekran canlandırılır. Düzelmezse denemeler giderek seyrekleşir.
+// The screen is revived when the UI reports that it gets no frames. If that does not help, attempts become less frequent.
 const revive = { next: 0, pause: 15 * SECOND };
 async function stuck(on) {
   if (!on) { revive.pause = 15 * SECOND; revive.next = 0; return; }
   if (!process.env.CORAL_PANEL_SESSION || Date.now() < revive.next) return;
   revive.next = Date.now() + revive.pause;
   revive.pause = Math.min(revive.pause * 2, 5 * MINUTE);
-  console.error('[ekran] kare gelmiyor, ekran yeniden açılıyor');
-  try { console.error(`[ekran] ${await control.reviveDisplay()} yeniden açıldı`); } catch (error) { console.error('[ekran]', error.message); }
+  console.error('[display] no frames arriving, turning the screen off and on');
+  try { console.error(`[display] ${await control.reviveDisplay()} turned on again`); } catch (error) { console.error('[display]', error.message); }
 }
 
 function tick() {
@@ -279,14 +279,14 @@ function tick() {
   const busy = views.all().some(i => i.view.webContents.isCurrentlyAudible()) || state.live.live || state.obs.stream?.on || state.obs.record?.on;
   if (night && !state.night && !busy && idle > 3 * MINUTE) setNight(true, true);
   if (!night && state.night && nightAuto) {
-    // Şifre varsa sabah ekran yalnızca aydınlanır, açmak için yine şifre gerekir.
+    // With a PIN, the screen only brightens in the morning. Opening it still needs the PIN.
     if (!pin.length) setNight(false);
-    else { nightAuto = false; control.setBrightness(config.data.brightness).catch(error => console.error('[parlaklık]', error.message)); }
+    else { nightAuto = false; control.setBrightness(config.data.brightness).catch(error => console.error('[brightness]', error.message)); }
   }
   if (homeMinutes && !busy && !state.night && idle > homeMinutes * MINUTE && ui.page !== 'home') emit('home');
 }
 
-// ---------- görünümler ----------
+// ---------- views ----------
 const zoom = () => {
   const { width, height } = window.getContentBounds();
   return Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
@@ -311,7 +311,7 @@ function layout() {
   placeViews();
 }
 
-// ---------- arayüzden gelen istekler ----------
+// ---------- requests from the UI ----------
 async function changeControl(action) {
   await action();
   publish({ control: await control.read() });
@@ -326,7 +326,7 @@ function applyConfig(before) {
   placeLive();
   previewObs();
   if (DEMO) return;
-  if (changed('pointer')) control.applyPointer(c.pointer).then(done => { if (!done) notice('Fare ayarları için bir kerelik kurulum gerekiyor'); }, error => notice(error.message));
+  if (changed('pointer')) control.applyPointer(c.pointer).then(done => { if (!done) notice('Pointer settings need a one-time setup'); }, error => notice(error.message));
   if (changed('location')) pollers.weather.now();
   if (changed('repos')) pollers.github.now();
   if (changed('calendars')) pollers.calendar.now();
@@ -380,21 +380,21 @@ const calls = new Map(Object.entries({
   browserCloseTab: id => views.closeTab(id),
   browserGo: action => views.go(action),
   browserQuit: () => views.quit(),
-  browserClear: async () => { await views.clearData(); notice('Tarayıcı verileri silindi'); },
+  browserClear: async () => { await views.clearData(); notice('Browser data deleted'); },
   retryPage: id => views.retryPage(id),
 
   findPlace: name => basic.findPlace(name),
   refresh: name => { if (!DEMO && Object.hasOwn(pollers, name)) return pollers[name].now(); },
   restartService: async id => {
     const service = config.data.services.find(s => s.id === id && s.kind === 'unit');
-    if (!service) throw new Error('Bu servis panelden yeniden başlatılamaz');
+    if (!service) throw new Error('This service cannot be restarted from the panel');
     await control.restartUnit(service.target);
     if (!DEMO) setTimeout(() => pollers.services.now(), 2000);
   },
 
   link: async (account, values) => {
     const keys = Object.hasOwn(SECRET_INPUTS, account) ? SECRET_INPUTS[account] : null;
-    if (!keys || !Array.isArray(values) || values.length !== keys.length) throw new Error('Geçersiz bağlantı');
+    if (!keys || !Array.isArray(values) || values.length !== keys.length) throw new Error('Invalid connection');
     keys.forEach((key, i) => secrets.set(key, values[i]));
     publishLinks();
     if (account === 'obs') { linkObs(); return; }
@@ -411,13 +411,13 @@ const calls = new Map(Object.entries({
   },
   spotifyLogin: async clientId => {
     if (clientId) {
-      if (!/^[0-9a-f]{32}$/i.test(String(clientId).trim())) throw new Error('Client ID 32 karakter olmalı');
+      if (!/^[0-9a-f]{32}$/i.test(String(clientId).trim())) throw new Error('The client ID must be 32 characters');
       secrets.set('spotifyClientId', clientId);
     }
-    if (!secrets.get('spotifyClientId')) throw new Error('Önce Client ID gir');
+    if (!secrets.get('spotifyClientId')) throw new Error('Enter the client ID first');
     publishLinks();
     const url = await spotify.login(error => {
-      notice(error ? error.message : 'Spotify bağlandı');
+      notice(error ? error.message : 'Spotify connected');
       publishLinks();
       pollers.spotify.now();
     });
@@ -427,7 +427,7 @@ const calls = new Map(Object.entries({
   spotify: async (action, value) => {
     if (DEMO) return;
     await spotify.act(action, value);
-    // Spotify yeni durumu kısa bir gecikmeyle bildirir.
+    // Spotify reports the new state after a short delay.
     setTimeout(() => { pollers.spotify.force = true; pollers.spotify.now(); }, 450);
   },
 
@@ -451,7 +451,7 @@ const calls = new Map(Object.entries({
   power: action => {
     if (action === 'panel') {
       if (SMOKE) return;
-      // Kurulu sistemde oturum betiği paneli yeniden açar.
+      // On an installed system the session script reopens the panel.
       if (!process.env.CORAL_PANEL_SESSION) app.relaunch();
       app.quit();
       return;
@@ -460,14 +460,14 @@ const calls = new Map(Object.entries({
   },
 }));
 
-// Uzaktaki ekran, buradaki ekranın yerleşimini ve imlecini değiştiremez.
+// A remote screen cannot change the layout or cursor of the screen here.
 const LOCAL_ONLY = new Set(['page', 'freeze', 'activity', 'menu', 'stuck']);
 
 async function runCall(name, args, fromRemote = false) {
-  // Bilgisayardaki pencere zaten SSH anahtarıyla açılır, ondan ayrıca kilit şifresi istenmez.
+  // The window on the PC is already opened with an SSH key, so it is not asked for the lock PIN as well.
   if (fromRemote && name === 'wake') { setNight(false); return { ok: true, value: 'open' }; }
   const call = calls.get(name);
-  if (!call || (fromRemote && LOCAL_ONLY.has(name))) return { ok: false, error: 'Bilinmeyen istek' };
+  if (!call || (fromRemote && LOCAL_ONLY.has(name))) return { ok: false, error: 'Unknown request' };
   try {
     return { ok: true, value: await call(...args) };
   } catch (error) {
@@ -475,12 +475,12 @@ async function runCall(name, args, fromRemote = false) {
   }
 }
 
-// Yalnızca panelin kendi sayfası istek gönderebilir, web siteleri gönderemez.
+// Only the panel's own page can send requests. Websites cannot.
 const isPanel = event => event.sender === window.webContents && event.senderFrame === event.sender.mainFrame;
 
 function registerIpc() {
   ipcMain.handle('panel:call', async (event, name, ...args) => {
-    if (!isPanel(event)) throw new Error('Yetkisiz istek');
+    if (!isPanel(event)) throw new Error('Unauthorized request');
     return runCall(name, args);
   });
   ipcMain.on('view:drag', (event, delta) => {
@@ -521,27 +521,27 @@ async function start() {
 
   window.on('resize', layout);
   window.webContents.on('render-process-gone', (_, details) => {
-    console.error('[arayüz] kapandı:', details.reason);
+    console.error('[ui] closed:', details.reason);
     if (details.reason !== 'clean-exit') window.webContents.reload();
   });
   await window.loadURL(pathToFileURL(path.join(UI, 'index.html')).href);
   layout();
   if (SMOKE) {
-    // Tümüyle görünmez pencereye fare girdisi ulaşmaz, o yüzden dar bir kenarı ekranda kalır.
+    // A fully invisible window receives no mouse input, so a narrow edge stays on screen.
     window.setPosition(screen.getPrimaryDisplay().bounds.width - 12, 0);
     window.showInactive();
   } else window.show();
 
   if (!DEMO) {
     powerSaveBlocker.start('prevent-display-sleep');
-    control.setBrightness(config.data.brightness).catch(error => console.error('[parlaklık]', error.message));
+    control.setBrightness(config.data.brightness).catch(error => console.error('[brightness]', error.message));
     for (const p of Object.values(pollers)) p.now();
     joinChat();
     applyProfile();
-    control.applyPointer(config.data.pointer).catch(error => console.error('[fare]', error.message));
+    control.applyPointer(config.data.pointer).catch(error => console.error('[pointer]', error.message));
   }
   linkObs();
-  // Deneme modu gerçek panelin kapısını kullanmasın diye rastgele bir kapı seçer.
+  // Demo mode picks a random port so that it does not take the real panel's port.
   remote = new Remote({ dir, port: DEMO ? 0 : undefined, state, call: (name, ...args) => runCall(name, args, true) });
   await remote.start();
   setInterval(tick, 500);
@@ -561,7 +561,7 @@ app.on('before-quit', () => {
 
 const ready = app.whenReady().then(start);
 ready.catch(error => {
-  console.error('[panel] açılamadı:', error);
+  console.error('[panel] could not start:', error);
   if (!SMOKE) app.exit(1);
 });
 

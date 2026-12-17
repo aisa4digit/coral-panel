@@ -1,5 +1,5 @@
 'use strict';
-// Debian için taşınabilir paket üretir: dist/coral-panel.tar.gz
+// Builds the portable Debian package: dist/coral-panel.tar.gz
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,7 +18,7 @@ async function main() {
   const app = path.join(dist, 'coral-panel');
   fs.renameSync(out, app);
   fs.cpSync(path.join(root, 'linux'), path.join(app, 'linux'), { recursive: true });
-  // Windows'ta çalıştırma izinleri tutulmaz, kurulum betiği doğru izinleri kendisi verir.
+  // Windows does not keep executable permissions. The installer sets the right ones itself.
   execFileSync('tar', ['-czf', 'coral-panel.tar.gz', 'coral-panel'], { cwd: dist, stdio: 'inherit' });
   console.log(`${path.join(dist, 'coral-panel.tar.gz')} ${Math.round(fs.statSync(path.join(dist, 'coral-panel.tar.gz')).size / 1048576)} MB`);
 }

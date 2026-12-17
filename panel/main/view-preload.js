@@ -1,6 +1,6 @@
 'use strict';
-// Web sitelerinin içinde çalışır. Siteye hiçbir yetki açmaz, yalnızca iki şeyi panele bildirir:
-// yatay kaydırma hareketi ve imlecin kıpırdaması.
+// Runs inside websites. It gives the site no permissions and reports only two things to the panel:
+// horizontal scrolling and cursor movement.
 const { ipcRenderer } = require('electron');
 
 let mine = null;
@@ -8,7 +8,7 @@ let sum = { x: 0, y: 0 };
 let timer;
 let lastActivity = 0;
 
-// Altındaki öğe yatay kaydırılabiliyorsa hareket siteye aittir.
+// If the element below can scroll sideways, the movement belongs to the site.
 function scrollsSideways(event) {
   for (const node of event.composedPath()) {
     if (!(node instanceof Element) || node.scrollWidth <= node.clientWidth + 1) continue;
@@ -21,7 +21,7 @@ function scrollsSideways(event) {
   return false;
 }
 
-// Hareketin kime ait olduğu ilk birkaç pikselde belli olur, hareket bitene kadar değişmez.
+// The first few pixels decide who owns the movement, and this does not change until it ends.
 window.addEventListener('wheel', event => {
   if (!event.isTrusted || event.ctrlKey) return;
   clearTimeout(timer);

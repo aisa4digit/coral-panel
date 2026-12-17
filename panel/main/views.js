@@ -1,6 +1,6 @@
 'use strict';
-// Gerçek web siteleri ayrı görünümlerde açılır. Böylece gömülmeyi engelleyen siteler de çalışır
-// ve hiçbir site panelin kendi arayüzüne ya da yetkilerine erişemez.
+// Real websites open in separate views, so sites that forbid embedding also work
+// and no site can reach the panel's own UI or permissions.
 const { WebContentsView, session, app } = require('electron');
 const path = require('node:path');
 const { webUrl } = require('./config');
@@ -31,14 +31,14 @@ class Views {
     this.nextId = 1;
 
     const web = session.fromPartition(PARTITION);
-    // Bazı siteler Electron adını görünce eski tarayıcı uyarısı verir.
+    // Some sites show an old browser warning when they see the Electron name.
     web.setUserAgent(web.getUserAgent().replace(/ (?:Electron|coral-panel|Coral ?Panel)\/\S+/gi, ''));
     web.setPermissionRequestHandler((_, permission, done) => done(ALLOWED.has(permission)));
     web.setPermissionCheckHandler((_, permission) => ALLOWED.has(permission));
     web.on('will-download', (event, item) => {
-      const name = path.basename(item.getFilename()).replace(/[^\p{L}\p{N} ._()-]/gu, '_') || 'indirilen';
+      const name = path.basename(item.getFilename()).replace(/[^\p{L}\p{N} ._()-]/gu, '_') || 'download';
       item.setSavePath(path.join(app.getPath('downloads'), `${Date.now()}-${name}`));
-      item.once('done', (_, state) => this.onNotice(state === 'completed' ? `${name} indirildi` : `${name} indirilemedi`));
+      item.once('done', (_, state) => this.onNotice(state === 'completed' ? `${name} downloaded` : `${name} could not be downloaded`));
     });
     this.session = web;
   }
@@ -49,7 +49,7 @@ class Views {
     });
     const wc = view.webContents;
     view.setBackgroundColor(owner === 'live' ? '#000000' : '#ffffff');
-    // Yayının sesi zaten ana bilgisayardan geliyor.
+    // The stream's sound already comes from the main PC.
     if (owner === 'live') wc.setAudioMuted(true);
     view.setBorderRadius(16);
     view.setVisible(false);
@@ -71,11 +71,11 @@ class Views {
     for (const name of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading']) wc.on(name, changed);
     wc.on('did-start-navigation', details => { if (details.isMainFrame && !details.isSameDocument) { item.error = ''; item.cursorKey = null; } });
     wc.on('did-fail-load', (_, code, text, __, isMainFrame) => {
-      // -3, kullanıcının yeni bir adrese geçmesiyle iptal edilen yüklemedir.
-      if (isMainFrame && code !== -3) { item.error = 'Sayfa açılamadı. Adresi ve bağlantıyı kontrol et.'; this.place(); changed(); }
+      // -3 is a load cancelled because the user went to a new address.
+      if (isMainFrame && code !== -3) { item.error = 'Could not open the page. Check the address and the connection.'; this.place(); changed(); }
     });
     wc.on('did-finish-load', () => { if (this.cursorHidden) this.applyCursor(item); });
-    wc.on('render-process-gone', () => { item.error = 'Sayfa beklenmedik şekilde kapandı.'; this.place(); changed(); });
+    wc.on('render-process-gone', () => { item.error = 'The page closed unexpectedly.'; this.place(); changed(); });
     view.setBounds({ x: 0, y: 0, width: 1280, height: 720 });
     this.window.contentView.addChildView(view);
     wc.loadURL(url).catch(() => {});
@@ -87,14 +87,14 @@ class Views {
     item.view.webContents.close();
   }
 
-  // ---------- tarayıcı ----------
+  // ---------- browser ----------
   open(input, fresh) {
     const url = toAddress(input);
     if (!url) return;
     const tab = this.tabs[this.current];
     if (!tab || fresh) {
       if (this.tabs.length >= MAX_TABS) {
-        this.onNotice(`En fazla ${MAX_TABS} sekme açılabilir`);
+        this.onNotice(`At most ${MAX_TABS} tabs can be open`);
         return;
       }
       this.tabs.push(this.create(url, 'browser'));
@@ -145,10 +145,10 @@ class Views {
     this.place();
   }
 
-  // ---------- web sayfaları ve yerleşim ----------
+  // ---------- web pages and layout ----------
   show(target) {
     this.shown = target;
-    // Yayın görüntüsü ekrandan çıkınca kapanır, arkada oynamaya devam etmez.
+    // The stream picture closes when it leaves the screen, so it does not keep playing in the background.
     for (const [id, entry] of this.pages) if (entry.live && (target?.kind !== 'live' || target.url !== entry.url)) { this.destroy(entry.item); this.pages.delete(id); }
     if (target?.kind === 'live' && !this.pages.has(target.id)) this.pages.set(target.id, { url: target.url, live: true, item: this.create(target.url, 'live') });
     if (target?.kind === 'web') {
@@ -159,7 +159,7 @@ class Views {
     this.place();
   }
 
-  // Silinen ya da adresi değişen web sayfalarının belleğini bırakır.
+  // Frees the memory of web pages that were deleted or whose address changed.
   prune(pages) {
     for (const [id, entry] of this.pages) {
       if (entry.live) continue;
@@ -184,7 +184,7 @@ class Views {
     }
   }
 
-  // Site ayrı bir katmandır, panelle birlikte kayamaz. Geçişlerde ve menü açıkken yerine fotoğrafı gösterilir.
+  // A site is a separate layer and cannot move with the panel. During transitions and while a menu is open, a snapshot takes its place.
   async freeze() {
     const item = this.active();
     if (!item || item.error || !item.view.getVisible()) return '';
@@ -193,7 +193,7 @@ class Views {
     return image && !image.isEmpty() ? `data:image/jpeg;base64,${image.toJPEG(82).toString('base64')}` : '';
   }
 
-  // Başka bilgisayardan yönetirken açık sitenin görüntüsü ve girdileri.
+  // Picture and input of the open site when controlled from another computer.
   async shot() {
     const item = this.active();
     if (!item || item.error) return null;
@@ -245,7 +245,7 @@ class Views {
     try {
       if (key) await wc.removeInsertedCSS(key);
       if (this.cursorHidden) item.cursorKey = await wc.insertCSS(HIDE_CURSOR, { cssOrigin: 'user' });
-    } catch { /* görünüm bu sırada kapanmış olabilir */ }
+    } catch { /* the view may have closed in the meantime */ }
   }
 
   setCursorHidden(hidden) {
@@ -264,7 +264,7 @@ class Views {
     const wc = tab?.view.webContents;
     return {
       open: this.tabs.length > 0,
-      tabs: this.tabs.map((t, i) => ({ id: t.id, title: t.title || t.view.webContents.getURL() || 'Yükleniyor', active: i === this.current })),
+      tabs: this.tabs.map((t, i) => ({ id: t.id, title: t.title || t.view.webContents.getURL() || 'Loading', active: i === this.current })),
       url: wc?.getURL() || '', loading: Boolean(wc?.isLoading()), error: tab?.error || '',
       back: Boolean(wc?.navigationHistory.canGoBack()), forward: Boolean(wc?.navigationHistory.canGoForward()),
       pageErrors: Object.fromEntries([...this.pages].filter(([, p]) => p.item.error).map(([id, p]) => [id, p.item.error])),

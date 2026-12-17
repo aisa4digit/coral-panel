@@ -1,6 +1,6 @@
 'use strict';
-// Bilgisayar denetimi: ses, parlaklık, Wi-Fi, Bluetooth ve güç.
-// Komutlar kabuk olmadan çalışır, arayüzden gelen her değer burada doğrulanır.
+// Computer controls: sound, brightness, Wi-Fi, Bluetooth and power.
+// Commands run without a shell, and every value from the UI is validated here.
 const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -27,7 +27,7 @@ function run(file, args, { timeout = 8000, input } = {}) {
 const quiet = promise => promise.catch(() => null);
 const percent = v => Math.min(100, Math.max(0, Math.round(Number(v)) || 0));
 
-// nmcli -t çıktısında iki nokta ve ters bölü kaçışlıdır.
+// nmcli -t escapes colons and backslashes in its output.
 function splitTerse(line) {
   const out = [''];
   for (let i = 0; i < line.length; i++) {
@@ -60,7 +60,7 @@ function parseDevices(output) {
   return (output || '').split('\n').map(l => /^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) (.+)$/.exec(l.trim())).filter(Boolean).map(m => ({ mac: m[1], name: m[2] }));
 }
 
-// wlr-randr her ekranı satır başında adıyla listeler, ayrıntılar girintilidir.
+// wlr-randr lists each display name at the start of a line, with indented details.
 const parseOutput = output => /^([\w-]+) "/m.exec(output || '')?.[1] || '';
 
 class LinuxControl {
@@ -83,7 +83,7 @@ class LinuxControl {
     return percent((Number(await fs.readFile(light.file, 'utf8')) / light.max) * 100);
   }
 
-  // logind, ekrandaki oturumun parlaklığı root yetkisi olmadan değiştirmesine izin verir.
+  // logind lets the session on the screen change brightness without root.
   async setBrightness(value) {
     const light = await this.findBacklight();
     const raw = Math.max(1, Math.round((Math.max(1, percent(value)) / 100) * light.max));
@@ -104,7 +104,7 @@ class LinuxControl {
   }
 
   async setSink(id) {
-    if (!device.parseSinks(await run('wpctl', ['status'])).some(s => s.id === id)) throw new Error('Ses çıkışı bulunamadı');
+    if (!device.parseSinks(await run('wpctl', ['status'])).some(s => s.id === id)) throw new Error('Sound output not found');
     await run('wpctl', ['set-default', String(id)]);
   }
 
@@ -158,10 +158,10 @@ class LinuxControl {
     return parseNetworks(list).map(n => ({ ...n, known: known.has(n.ssid) }));
   }
 
-  // Parola komut satırında görünmesin diye standart girdiden verilir.
+  // The password goes through standard input so that it does not show up on the command line.
   async joinNetwork(ssid, password) {
     const found = (await this.networks()).find(n => n.ssid === ssid);
-    if (!found) throw new Error('Ağ bulunamadı');
+    if (!found) throw new Error('Network not found');
     if (found.known && !password) await run('nmcli', ['connection', 'up', 'id', ssid], { timeout: 40000 });
     else if (!found.secure) await run('nmcli', ['device', 'wifi', 'connect', ssid], { timeout: 40000 });
     else await run('nmcli', ['--ask', 'device', 'wifi', 'connect', ssid], { timeout: 40000, input: `${password}\n` });
@@ -182,14 +182,14 @@ class LinuxControl {
     const isConnected = new Set(parseDevices(connected).map(d => d.mac));
     return parseDevices(all)
       .map(d => ({ ...d, paired: isPaired.has(d.mac), connected: isConnected.has(d.mac) }))
-      // Adı olmayan cihazlar listede yalnızca adresleriyle görünür, işe yaramaz.
+      // Unnamed devices show only their address in the list, which is of no use.
       .filter(d => d.paired || d.name.replace(/-/g, ':') !== d.mac)
       .sort((a, b) => b.connected - a.connected || b.paired - a.paired || a.name.localeCompare(b.name))
       .slice(0, 12);
   }
 
   async connectDevice(mac, on) {
-    if (!MAC.test(mac)) throw new Error('Geçersiz cihaz');
+    if (!MAC.test(mac)) throw new Error('Invalid device');
     if (!on) return run('bluetoothctl', ['disconnect', mac], { timeout: 15000 });
     const known = parseDevices(await run('bluetoothctl', ['devices', 'Paired'])).some(d => d.mac === mac);
     if (!known) {
@@ -200,11 +200,11 @@ class LinuxControl {
   }
 
   setProfile(profile) {
-    if (!PROFILES.includes(profile)) throw new Error('Geçersiz güç modu');
+    if (!PROFILES.includes(profile)) throw new Error('Invalid power mode');
     return run('powerprofilesctl', ['set', profile]);
   }
 
-  // gammastep açık kaldığı sürece ekranı sıcak tonda tutar, kapanınca eski hâline döner.
+  // gammastep keeps the screen warm while it runs, and the screen returns to normal when it exits.
   async setWarm(on) {
     if (!on) {
       this.warm?.kill();
@@ -218,10 +218,10 @@ class LinuxControl {
       const timer = setTimeout(resolve, 600);
       const fail = () => {
         clearTimeout(timer);
-        // Kullanıcı bu sırada kapattıysa bu bir hata değildir.
+        // If the user turned it off in the meantime, this is not an error.
         if (this.warm !== child) { resolve(); return; }
         this.warm = null;
-        reject(new Error('Gece ışığı bu ekranda açılamadı'));
+        reject(new Error('Night light could not be turned on for this screen'));
       };
       child.once('error', fail);
       child.once('exit', fail);
@@ -229,7 +229,7 @@ class LinuxControl {
   }
 
   power(action) {
-    if (action !== 'reboot' && action !== 'poweroff') throw new Error('Geçersiz işlem');
+    if (action !== 'reboot' && action !== 'poweroff') throw new Error('Invalid action');
     return run('systemctl', [action]);
   }
 
@@ -241,7 +241,7 @@ class LinuxControl {
     return get('ActiveState') === 'failed' ? 'failed' : 'stopped';
   }
 
-  // Donan ekranı kapatıp açar. Kapatma reddedilse bile açma adımı ekranı yeniden kurar.
+  // Turns a frozen screen off and on. Even if turning off is refused, turning on sets the screen up again.
   async reviveDisplay() {
     const tools = ['wlr-randr', path.join(os.homedir(), '.local/share/coral-panel/bin/wlr-randr')];
     let tool;
@@ -250,7 +250,7 @@ class LinuxControl {
       name = parseOutput(await quiet(run(tool, [], { timeout: 4000 })));
       if (name) break;
     }
-    if (!name) throw new Error('wlr-randr ekranı bulamadı');
+    if (!name) throw new Error('wlr-randr could not find the display');
     await quiet(run(tool, ['--output', name, '--off'], { timeout: 4000 }));
     for (let i = 0; ; i++) {
       await new Promise(r => setTimeout(r, 400));
@@ -267,16 +267,16 @@ class LinuxControl {
   }
 }
 
-// Linux dışında ve deneme modunda kullanılır, hiçbir gerçek ayara dokunmaz.
+// Used outside Linux and in demo mode. It never touches real settings.
 class FakeControl {
   constructor() {
     this.s = {
       volume: 45, muted: false, brightness: 70, battery: { level: 77, plugged: true },
-      wifi: { on: true, name: 'Ev ağı', signal: 82 }, bluetooth: { on: true, name: 'Kulaklık' }, profile: 'balanced', warm: false,
+      wifi: { on: true, name: 'Home network', signal: 82 }, bluetooth: { on: true, name: 'Headphones' }, profile: 'balanced', warm: false,
     };
     this.list = [
-      { mac: '00:00:00:00:00:01', name: 'Kulaklık', paired: true, connected: true },
-      { mac: '00:00:00:00:00:02', name: 'Oturma odası hoparlörü', paired: true, connected: false },
+      { mac: '00:00:00:00:00:01', name: 'Headphones', paired: true, connected: true },
+      { mac: '00:00:00:00:00:02', name: 'Living room speaker', paired: true, connected: false },
     ];
   }
 
@@ -284,8 +284,8 @@ class FakeControl {
   async info() {
     this.sink ??= 60;
     return {
-      os: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.0', model: 'Örnek dizüstü', cpu: 'Intel Core i5-1135G7', cores: 8, memory: 8 * 1024 ** 3, address: '192.168.1.20', host: 'Coral', updates: 3, reboot: false, pointer: true,
-      sinks: [{ id: 60, name: 'Hoparlör' }, { id: 57, name: 'HDMI 1' }].map(s => ({ ...s, active: s.id === this.sink })),
+      os: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.0', model: 'Sample laptop', cpu: 'Intel Core i5-1135G7', cores: 8, memory: 8 * 1024 ** 3, address: '192.168.1.20', host: 'Coral', updates: 3, reboot: false, pointer: true,
+      sinks: [{ id: 60, name: 'Speaker' }, { id: 57, name: 'HDMI 1' }].map(s => ({ ...s, active: s.id === this.sink })),
     };
   }
   async setSink(id) { this.sink = id; }
@@ -294,7 +294,7 @@ class FakeControl {
   async setMuted(on) { this.s.muted = on; }
   async setBrightness(v) { this.s.brightness = percent(v); }
   async setWifi(on) { this.s.wifi.on = on; }
-  async networks() { return [{ ssid: 'Ev ağı', active: true, signal: 82, secure: true, known: true }, { ssid: 'Komşu', active: false, signal: 40, secure: true, known: false }]; }
+  async networks() { return [{ ssid: 'Home network', active: true, signal: 82, secure: true, known: true }, { ssid: 'Neighbor', active: false, signal: 40, secure: true, known: false }]; }
   async joinNetwork(ssid) { this.s.wifi.name = ssid; }
   async setBluetooth(on) { this.s.bluetooth.on = on; }
   async devices() { return structuredClone(this.list); }
@@ -304,10 +304,10 @@ class FakeControl {
   }
   async setProfile(p) { if (PROFILES.includes(p)) this.s.profile = p; }
   async setWarm(on) { this.s.warm = on; }
-  async power(action) { console.log(`[deneme] güç işlemi atlandı: ${action}`); }
+  async power(action) { console.log(`[demo] power action skipped: ${action}`); }
   async unitState() { return 'running'; }
   async restartUnit() {}
-  async reviveDisplay() { return 'deneme'; }
+  async reviveDisplay() { return 'demo'; }
   stop() {}
 }
 

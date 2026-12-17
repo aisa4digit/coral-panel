@@ -1,5 +1,5 @@
 #!/bin/sh
-# Panel kapanırsa yeniden açar. Art arda çökerse bekleme süresi uzar.
+# Reopens the panel if it closes. Waits longer after repeated crashes.
 wait=2
 while :; do
   start=$(date +%s)

@@ -1,16 +1,16 @@
 'use strict';
-// Kick sohbeti ve yayın durumu. Hesap gerekmez, kick.com'un herkese açık verisini kullanır.
+// Kick chat and live status. No account is needed, it uses public data from kick.com.
 const crypto = require('node:crypto');
 
 const REALTIME = 'https://web.kick.com/api/v1/realtime/connection';
-// Kick güncel anahtarı vermezse son bilinen değer denenir.
+// If Kick does not return a current key, the last known value is tried.
 const FALLBACK = { key: '34bf7a0ff419a2a775b9', cluster: 'us2' };
 
 const slugOf = name => String(name || '').trim().toLowerCase().replace(/_/g, '-');
 
 async function getChannel(name) {
   const res = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slugOf(name))}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-  if (res.status === 404) throw new Error('Kick kanalı bulunamadı');
+  if (res.status === 404) throw new Error('Kick channel not found');
   if (!res.ok) throw new Error(`Kick HTTP ${res.status}`);
   return res.json();
 }
@@ -39,7 +39,7 @@ async function credentials() {
   }
 }
 
-// Bir sohbet olayını mesaj listesine uygular. Liste değişmediyse aynı diziyi döndürür.
+// Applies a chat event to the message list. Returns the same array if nothing changed.
 function applyEvent(messages, event) {
   let data;
   try { data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data; } catch { return messages; }
@@ -83,11 +83,11 @@ class KickChat {
   }
 
   async open() {
-    const run = this.run = Symbol('bağlantı');
+    const run = this.run = Symbol('connection');
     try {
       const room = this.room || Number((await getChannel(this.channel)).chatroom?.id);
       if (this.run !== run) return;
-      if (!room) throw new Error('Sohbet odası yok');
+      if (!room) throw new Error('No chat room');
       this.room = room;
       const { key, cluster } = await credentials();
       if (this.run !== run) return;
@@ -97,12 +97,12 @@ class KickChat {
     }
   }
 
-  // Wi-Fi sessizce koparsa soket kapanmaz. İki dakika ses çıkmazsa yoklanır, yanıt gelmezse yeniden bağlanılır.
+  // If Wi-Fi drops silently the socket does not close. After two minutes of silence it is pinged, and reconnected if no reply comes.
   watch(ws) {
     clearTimeout(this.alive);
     this.alive = setTimeout(() => {
       if (this.ws !== ws) return;
-      try { ws.send(JSON.stringify({ event: 'pusher:ping', data: {} })); } catch { /* aşağıda yenilenir */ }
+      try { ws.send(JSON.stringify({ event: 'pusher:ping', data: {} })); } catch { /* renewed below */ }
       this.alive = setTimeout(() => {
         if (this.ws !== ws) return;
         this.ws = null;
@@ -135,7 +135,7 @@ class KickChat {
     ws.onclose = () => { if (this.ws === ws && this.channel) this.retry(); };
   }
 
-  // Kalabalık yayınlarda saniyede onlarca mesaj gelir, ekran saniyede en fazla 5 kez yenilenir.
+  // Busy streams send dozens of messages per second. The screen updates at most 5 times per second.
   flush() {
     if (this.pending) return;
     this.pending = setTimeout(() => { this.pending = null; this.onChange(this.messages); }, 200);

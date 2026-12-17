@@ -1,5 +1,5 @@
-// Panel başka bir bilgisayarın tarayıcısında açıldığında window.panel'in yerini tutar.
-const KEY = 'coral-panel-anahtar';
+// Takes the place of window.panel when the panel is opened in the browser of another computer.
+const KEY = 'coral-panel-key';
 
 export async function connect() {
   const given = location.hash.slice(1);
@@ -15,14 +15,14 @@ export async function connect() {
 
   const cover = document.createElement('div');
   cover.className = 'offline';
-  cover.textContent = 'Coral’a bağlanılıyor';
+  cover.textContent = 'Connecting to Coral';
   document.body.append(cover);
 
   async function listen() {
     for (;;) {
       try {
         const res = await fetch('/api/stream', { headers });
-        if (res.status === 401) { cover.textContent = 'Bu pencerenin izni yok. Coral Panel kısayolundan yeniden aç.'; return; }
+        if (res.status === 401) { cover.textContent = 'This window has no access. Open it again with the Coral Panel shortcut.'; return; }
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
         let rest = '';
         for (;;) {
@@ -41,9 +41,9 @@ export async function connect() {
             else for (const l of listeners.event) l(...data);
           }
         }
-      } catch { /* bağlantı koptu, aşağıda yeniden denenir */ }
+      } catch { /* the connection was lost and is retried below */ }
       cover.hidden = false;
-      cover.textContent = 'Coral ile bağlantı koptu, yeniden deneniyor';
+      cover.textContent = 'Lost the connection to Coral, trying again';
       await new Promise(done => setTimeout(done, 2000));
     }
   }
@@ -54,8 +54,8 @@ export async function connect() {
       if (name === 'init') return { ok: true, value: initial };
       try {
         const res = await fetch('/api/call', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify([name, ...args]) });
-        return res.ok ? await res.json() : { ok: false, error: 'Coral isteği kabul etmedi' };
-      } catch { return { ok: false, error: 'Coral’a ulaşılamadı' }; }
+        return res.ok ? await res.json() : { ok: false, error: 'Coral refused the request' };
+      } catch { return { ok: false, error: 'Could not reach Coral' }; }
     },
     onState: listener => listeners.state.push(listener),
     onEvent: listener => listeners.event.push(listener),

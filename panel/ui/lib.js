@@ -12,7 +12,7 @@ export function set(patch) {
   for (const listener of store.listeners) listener(keys);
 }
 
-// Yalnızca adı verilen alanlar değişince yeniden çizer. Böylece her ölçüm bütün ekranı yormaz.
+// Redraws only when the named fields change, so that a measurement does not tire the whole screen.
 export function useStore(...wanted) {
   const [, force] = useState(0);
   useEffect(() => {
@@ -30,7 +30,7 @@ export function toast(message) {
   toastTimer = setTimeout(() => set({ toast: '' }), 4500);
 }
 
-// Panelin ana sürecine istek gönderir. Hata olursa ekranda gösterir ve undefined döndürür.
+// Sends a request to the panel's main process. Shows errors on screen and returns undefined.
 export async function call(name, ...args) {
   const result = await window.panel.call(name, ...args);
   if (result.ok) return result.value === undefined ? true : result.value;
@@ -38,20 +38,20 @@ export async function call(name, ...args) {
   return undefined;
 }
 
-// Yayındayken Yayın sayfasında Kick'in kendi oynatıcısı gösterilir.
+// While live, the Stream page shows Kick's own player.
 export const watchesKick = ({ config: c, live }) => Boolean(c.kickView && c.streamPlatform === 'kick' && c.kickChannel && live.live);
 
 export const save = patch => call('saveConfig', patch);
 
 export async function boot() {
-  // Tarayıcıdan açıldıysa panele ağ üzerinden bağlanır.
+  // When opened in a browser, it connects to the panel over the network.
   if (!window.panel) await (await import('./remote.js')).connect();
   window.panel.onState(patch => set(patch));
   const initial = await window.panel.call('init');
   set({ ...initial.value, remote: Boolean(window.panel.remote), ready: true });
 }
 
-// ---------- imleç hareketi ----------
+// ---------- cursor movement ----------
 let lastMove = 0;
 export function watchActivity() {
   let path = 0;
@@ -60,7 +60,7 @@ export function watchActivity() {
     const now = Date.now();
     let moved = event.type === 'mousedown';
     if (event.type === 'mousemove') {
-      // İki parmak touchpad'e değerken oluşan birkaç piksellik titreme imleci ortaya çıkarmaz.
+      // A tremble of a few pixels while two fingers touch the touchpad does not bring the cursor back.
       if (now - previous > 300) path = 0;
       previous = now;
       path += Math.abs(event.movementX) + Math.abs(event.movementY);
@@ -92,7 +92,7 @@ export function applyAccent(hex) {
   root.setProperty('--ac-soft', soft);
 }
 
-// Panelin kendi imleci. Sistem seçilirse masaüstünün imleci kalır.
+// The panel's own pointer. With System selected, the desktop pointer stays.
 export function applyPointer({ pointerStyle: style, pointerSize: size, accent }) {
   const root = document.documentElement.style;
   if (style === 'system') { root.setProperty('--cursor', 'auto'); return; }
@@ -102,12 +102,14 @@ export function applyPointer({ pointerStyle: style, pointerSize: size, accent })
   root.setProperty('--cursor', `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${point(4)} ${point(2.5)}, auto`);
 }
 
-// ---------- biçimler ----------
-const number = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// ---------- formats ----------
+const number = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const gb = bytes => `${bytes >= 100 * 1024 ** 3 ? Math.round(bytes / 1024 ** 3) : number.format(bytes / 1024 ** 3)} GB`;
-export const clock = at => new Date(at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-export const longDate = at => new Date(at).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
-export const weekday = at => new Date(at).toLocaleDateString('tr-TR', { weekday: 'short' });
+export const clock = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const longDate = at => new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+export const weekday = at => new Date(at).toLocaleDateString('en-GB', { weekday: 'short' });
+
+export const count = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 export function length(ms) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -117,17 +119,17 @@ export function length(ms) {
 
 export function ago(at, now = Date.now()) {
   const minutes = Math.max(0, Math.floor((now - at) / 60000));
-  if (minutes < 1) return 'şimdi';
-  if (minutes < 60) return `${minutes} dk`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} sa`;
-  return minutes < 2880 ? 'dün' : `${Math.floor(minutes / 1440)} gün`;
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} hr`;
+  return minutes < 2880 ? 'yesterday' : `${Math.floor(minutes / 1440)} days`;
 }
 
 export function dayLabel(at, now = Date.now()) {
   const start = t => new Date(t).setHours(0, 0, 0, 0);
   const days = Math.round((start(at) - start(now)) / 86400000);
-  if (days <= 0) return 'bugün';
-  return days === 1 ? 'yarın' : new Date(at).toLocaleDateString('tr-TR', days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
+  if (days <= 0) return 'today';
+  return days === 1 ? 'tomorrow' : new Date(at).toLocaleDateString('en-GB', days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
 }
 
 export function useNow(ms) {
@@ -139,7 +141,7 @@ export function useNow(ms) {
   return now;
 }
 
-// Sürüklerken her piksel için değil, en fazla 120 ms'de bir istek gönderir. Son değer mutlaka gider.
+// While dragging, sends at most one request every 120 ms instead of one per pixel. The last value is always sent.
 export function useThrottled(send) {
   const ref = useRef({ timer: 0, value: undefined, send });
   ref.current.send = send;
@@ -151,7 +153,7 @@ export function useThrottled(send) {
   };
 }
 
-// Kullanıcı sürgüyü tutarken dışarıdan gelen eski değer sürgüyü geri çekmesin.
+// While the user holds the slider, an old value from outside must not pull it back.
 export function Slider({ value, label, min = 0, max = 100, onInput, disabled }) {
   const [local, setLocal] = useState(null);
   const release = useRef(0);

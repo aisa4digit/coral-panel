@@ -1,16 +1,16 @@
 import { html, useEffect, useRef } from './lib.js';
 import { motion } from './motion.js';
 
-// ---------- ortak gölgelendirici parçaları ----------
+// ---------- shared shader parts ----------
 const HEAD = `#version 300 es
 precision highp float;
 uniform vec2 size; uniform float time; uniform vec3 accent; uniform float power; uniform float page; uniform vec2 pointer; uniform float follow;
 out vec4 color;
-// Tamsayı karması: ondalıklı yöntemler bazı hücrelerde yuvarlanıp görüntüde dikey kesik bırakıyor.
+// Integer hash: fractional methods round in some cells and leave vertical cuts in the picture.
 float hash(vec2 p){uvec2 q=floatBitsToUint(p+.5)*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;n*=2654435769u;return float(n>>8)/16777216.;}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return v;}
-// Koyu geçişlerde şeritlenmeyi önleyen ince gren
+// Fine grain that prevents banding in dark gradients
 vec3 grain(vec3 c){return c+(hash(gl_FragCoord.xy+fract(time)*71.)-.5)/170.;}
 const vec3 BASE=vec3(.043,.043,.047);
 `;
@@ -69,7 +69,7 @@ void main(){
 };
 BACKDROPS.music = BACKDROPS.aurora;
 
-// Saat kartı: gerçek güneş saatine ve hava durumuna göre değişen dağ gölü.
+// Clock card: a mountain lake that follows the real sun times and weather.
 const VALLEY = `
 uniform float day; uniform float dusk; uniform vec2 sun; uniform float moon; uniform float cloud; uniform float rain; uniform float snow; uniform float fog;
 float ridge(float x,float f,float s){float v=0.,a=.5;x=x*f+s;for(int i=0;i<5;i++){float n=noise(vec2(x,s));v+=a*(1.-abs(2.*n-1.));x=x*2.03+1.7;a*=.5;}return v;}
@@ -130,20 +130,20 @@ void main(){
   color=vec4(grain(c),1.);
 }`;
 
-// ---------- çizim döngüsü ----------
+// ---------- drawing loop ----------
 const VERTEX = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const active = new Set();
 let frame = 0;
 let timer = 0;
 
-// Bekleyen bir çizim yoksa döngüyü başlatır. Güç modu değişince de çağrılır.
+// Starts the loop if no drawing is pending. Also called when the power mode changes.
 export function wakeScenes() {
   clearTimeout(timer);
   timer = 0;
   if (!frame && active.size) frame = requestAnimationFrame(loop);
 }
 
-// Dokunulurken tam hızda, boştayken saniyede 30 kare çizer. Tasarrufta zaman durur, sahne yalnızca güncel kalsın diye arada bir çizilir.
+// Draws at full speed on touch and at 30 frames per second when idle. In power saver time stops, and the scene is drawn now and then only to stay current.
 function loop(now) {
   frame = 0;
   if (!active.size) return;
@@ -190,7 +190,7 @@ class Scene {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error('[sahne]', gl.getShaderInfoLog(shader));
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error('[scene]', gl.getShaderInfoLog(shader));
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
@@ -269,7 +269,7 @@ export function Backdrop({ kind, accent, art, strength, paused }) {
   }} /></div>`;
 }
 
-// Kapak renkleri yazı okunsun diye koyulaştırılmış gelir, arka planda tekrar parlatılır.
+// Cover colors arrive darkened for readable text and are brightened again in the background.
 function lift(hex) {
   const rgb = linear(hex);
   const k = 0.85 / Math.max(...rgb, 0.1);
@@ -278,7 +278,7 @@ function lift(hex) {
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Güneşin ve ayın yeri, günün ışığı ve hava. Bütün değerler 0 ile 1 arasındadır.
+// Position of the sun and moon, daylight and weather. All values are between 0 and 1.
 export function skyState(now, weather) {
   const clock = t => { const d = new Date(now); const s = new Date(t); d.setHours(s.getHours(), s.getMinutes(), 0, 0); return d.getTime(); };
   const rise = weather?.sunrise ? clock(weather.sunrise) : new Date(now).setHours(7, 0, 0, 0);
@@ -294,9 +294,9 @@ export function skyState(now, weather) {
   const sky = weather?.sky || '';
   return {
     day, dusk, sun: [0.66 + t * 0.2, 0.47 + Math.sin(t * Math.PI) * 0.29], moon: up ? 0 : 1,
-    cloud: /parçalı/.test(sky) ? 0.4 : /açık/.test(sky) ? 0.05 : sky ? 0.85 : 0.2,
-    rain: /sağanak|fırtına/.test(sky) && !/kar/.test(sky) ? 1 : /yağmur/.test(sky) ? 0.8 : /çise/.test(sky) ? 0.4 : 0,
-    snow: /kar/.test(sky) ? 1 : 0, fog: /sis/.test(sky) ? 1 : 0.1,
+    cloud: /partly/.test(sky) ? 0.4 : /clear/.test(sky) ? 0.05 : sky ? 0.85 : 0.2,
+    rain: /showers|thunderstorm/.test(sky) && !/snow/.test(sky) ? 1 : /rain/.test(sky) ? 0.8 : /drizzle/.test(sky) ? 0.4 : 0,
+    snow: /snow/.test(sky) ? 1 : 0, fog: /sis/.test(sky) ? 1 : 0.1,
   };
 }
 

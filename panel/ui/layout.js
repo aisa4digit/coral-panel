@@ -1,4 +1,4 @@
-// Kart düzeni. Bir kart taşınınca yolundakiler önce en yakın boş yere kayar, yer yoksa küçülür.
+// Card layout. When a card moves, cards in the way first slide to the nearest free spot and shrink if there is no room.
 export const COLS = 12;
 export const ROWS = 12;
 const MIN = 2;
@@ -15,18 +15,18 @@ export function freeSpot(cards) {
   return null;
 }
 
-// Kartın özgün yerine ve boyutuna en yakın boş alanı bulur.
+// Finds the free area closest to the card's original place and size.
 function nearest(card, placed) {
   let best = null;
   let lowest = Infinity;
   for (let h = card.h; h >= MIN; h--) {
     for (let w = card.w; w >= MIN; w--) {
-      // Kartın ne kadarının kaybolduğu önemlidir, uzağa kaymak küçülmekten iyidir.
+      // What matters is how much of the card is lost. Sliding away is better than shrinking.
       const shrink = 24 * (1 - (w * h) / (card.w * card.h));
       if (shrink >= lowest) continue;
       for (let y = 0; y + h <= ROWS; y++) {
         for (let x = 0; x + w <= COLS; x++) {
-          // Küçülen kartın uzak kenarı yerinde duruyorsa bu bir kayma sayılmaz.
+          // If the far edge of a shrunken card stays in place, this does not count as sliding.
           const dx = Math.min(Math.abs(x - card.x), Math.abs(x + w - card.x - card.w));
           const dy = Math.min(Math.abs(y - card.y), Math.abs(y + h - card.y - card.h));
           const cost = shrink + (dx + dy) * 0.8;
@@ -42,7 +42,7 @@ function nearest(card, placed) {
   return best;
 }
 
-// cards: sürükleme başlamadan önceki düzen, moved: taşınan kartın yeni hâli. Sığmıyorsa null döner.
+// cards: the layout before dragging started, moved: the new state of the moved card. Returns null if it does not fit.
 export function arrange(cards, moved) {
   if (!inside(moved)) return null;
   const others = cards.filter(c => c.id !== moved.id);

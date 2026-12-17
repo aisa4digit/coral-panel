@@ -2,7 +2,7 @@ import { html, useState, useEffect, useRef, useStore, store } from './lib.js';
 
 const SPECIAL = { Enter: 'Enter', Backspace: 'Backspace', Delete: 'Delete', Tab: 'Tab', Escape: 'Escape', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' };
 
-// Coral'da açık olan sitenin görüntüsünü gösterir, tıklamaları ve yazıyı ona iletir.
+// Shows the picture of the site open on Coral and passes clicks and typing to it.
 function RemoteSite({ active }) {
   const [image, setImage] = useState('');
   const box = useRef(null);
@@ -33,7 +33,7 @@ function RemoteSite({ active }) {
   const key = e => {
     const held = e.ctrlKey || e.metaKey;
     const command = held && !e.altKey && /^[acxz]$/i.test(e.key);
-    // Türkçe klavyede @ ve € gibi karakterler Ctrl+Alt (AltGr) ile yazılır.
+    // On a Turkish keyboard, characters such as @ and € are typed with Ctrl+Alt (AltGr).
     const typed = e.key.length === 1 && (!held || e.altKey);
     if (typed) send({ type: 'text', text: e.key });
     else if (SPECIAL[e.key] || command) send({ type: 'key', key: SPECIAL[e.key] || e.key.toUpperCase(), shift: e.shiftKey, control: held, alt: e.altKey });
@@ -41,15 +41,15 @@ function RemoteSite({ active }) {
     e.preventDefault();
   };
   const paste = e => { e.preventDefault(); send({ type: 'text', text: e.clipboardData.getData('text/plain') }); };
-  return html`<div ref=${box} class="far" tabindex="0" data-keys aria-label="Coral'da açık site" onMouseDown=${press} onContextMenu=${e => e.preventDefault()} onWheel=${scroll} onKeyDown=${key} onPaste=${paste}>
-    ${image ? html`<img src=${image} alt="" draggable=${false} />` : html`<span class="mute">Coral'dan görüntü bekleniyor</span>`}</div>`;
+  return html`<div ref=${box} class="far" tabindex="0" data-keys aria-label="Site open on Coral" onMouseDown=${press} onContextMenu=${e => e.preventDefault()} onWheel=${scroll} onKeyDown=${key} onPaste=${paste}>
+    ${image ? html`<img src=${image} alt="" draggable=${false} />` : html`<span class="mute">Waiting for the picture from Coral</span>`}</div>`;
 }
 
-// Açık site ayrı bir katmandır. Kayarken ve menü açıkken yerine son görüntüsü geçer.
+// An open site is a separate layer. Its last picture takes its place while swiping and while a menu is open.
 export function Site({ page }) {
   const { frozen, remote, page: current } = useStore('frozen', 'page');
   if (remote) return html`<${RemoteSite} active=${current === page} />`;
-  return frozen?.page === page ? html`<img class="still" src=${frozen.image} alt="" />` : html`<span class="mute">Yükleniyor</span>`;
+  return frozen?.page === page ? html`<img class="still" src=${frozen.image} alt="" />` : html`<span class="mute">Loading</span>`;
 }
 
 export const currentPage = () => store.state.config.pages.find(p => p.id === store.state.page);

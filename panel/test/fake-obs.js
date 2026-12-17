@@ -1,5 +1,5 @@
 'use strict';
-// Sınamalar için OBS'in WebSocket sunucusunu taklit eder. Yalnızca panelin kullandığı istekleri bilir.
+// Imitates the OBS WebSocket server for tests. It knows only the requests that the panel uses.
 const crypto = require('node:crypto');
 const http = require('node:http');
 const { answer } = require('../main/sources/obs');
@@ -15,9 +15,9 @@ function encode(text) {
 
 function fakeObs(password, image = '') {
   const s = {
-    scene: 'Oyun', scenes: ['Kapanış', 'Ara', 'Sohbet', 'Oyun', 'Başlıyor'],
-    items: [{ sceneItemId: 1, sourceName: 'Oyun yakalama', sceneItemEnabled: true }, { sceneItemId: 2, sourceName: 'Kamera', sceneItemEnabled: true }, { sceneItemId: 3, sourceName: 'Uyarılar', sceneItemEnabled: false }],
-    sounds: { Mikrofon: { m: false, v: 1 }, Masaüstü: { m: false, v: 0.2 }, Müzik: { m: true, v: 0.05 } }, stream: false, record: false, paused: false, replay: false, log: [], at: Date.now(),
+    scene: 'Game', scenes: ['Ending', 'Break', 'Chat', 'Game', 'Starting'],
+    items: [{ sceneItemId: 1, sourceName: 'Game capture', sceneItemEnabled: true }, { sceneItemId: 2, sourceName: 'Camera', sceneItemEnabled: true }, { sceneItemId: 3, sourceName: 'Alerts', sceneItemEnabled: false }],
+    sounds: { Microphone: { m: false, v: 1 }, Desktop: { m: false, v: 0.2 }, Music: { m: true, v: 0.05 } }, stream: false, record: false, paused: false, replay: false, log: [], at: Date.now(),
   };
   const sockets = new Set();
   const wires = new Set();
@@ -25,8 +25,8 @@ function fakeObs(password, image = '') {
   s.event = event;
   const answers = {
     GetSceneList: () => ({ currentProgramSceneName: s.scene, scenes: s.scenes.map(sceneName => ({ sceneName })) }),
-    GetInputList: () => ({ inputs: [...Object.keys(s.sounds), 'Kamera'].map(inputName => ({ inputName })) }),
-    GetSpecialInputs: () => ({ desktop1: 'Masaüstü', mic1: 'Mikrofon' }),
+    GetInputList: () => ({ inputs: [...Object.keys(s.sounds), 'Camera'].map(inputName => ({ inputName })) }),
+    GetSpecialInputs: () => ({ desktop1: 'Desktop', mic1: 'Microphone' }),
     GetStreamStatus: () => ({ outputActive: s.stream, outputDuration: s.stream ? Date.now() - s.at : 0, outputBytes: s.stream ? (Date.now() - s.at) * 750 : 0, outputSkippedFrames: 3, outputTotalFrames: 6000 }),
     GetRecordStatus: () => ({ outputActive: s.record, outputPaused: s.paused, outputDuration: s.record ? 65000 : 0 }),
     GetReplayBufferStatus: () => ({ outputActive: s.replay }),
@@ -42,7 +42,7 @@ function fakeObs(password, image = '') {
     StartStream: () => { s.stream = true; s.at = Date.now(); event('StreamStateChanged', { outputActive: true }); return {}; },
     StopStream: () => { s.stream = false; event('StreamStateChanged', { outputActive: false }); return {}; },
     StartRecord: () => { s.record = true; event('RecordStateChanged', { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_STARTED' }); return {}; },
-    StopRecord: () => { s.record = false; event('RecordStateChanged', { outputActive: false, outputState: 'OBS_WEBSOCKET_OUTPUT_STOPPED', outputPath: 'C:\\Videolar\\kayit.mp4' }); return {}; },
+    StopRecord: () => { s.record = false; event('RecordStateChanged', { outputActive: false, outputState: 'OBS_WEBSOCKET_OUTPUT_STOPPED', outputPath: 'C:\\Videos\\recording.mp4' }); return {}; },
     PauseRecord: () => { s.paused = true; event('RecordStateChanged', { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_PAUSED' }); return {}; },
     ResumeRecord: () => { s.paused = false; event('RecordStateChanged', { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_RESUMED' }); return {}; },
     CreateRecordChapter: () => ({}),
@@ -52,7 +52,7 @@ function fakeObs(password, image = '') {
     const accept = crypto.createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Protocol: obswebsocket.json\r\n\r\n`);
     const send = value => { if (!socket.destroyed) socket.write(encode(JSON.stringify(value))); };
-    const authentication = { challenge: 'deneme-sorusu', salt: 'deneme-tuzu' };
+    const authentication = { challenge: 'test-challenge', salt: 'test-salt' };
     let buffer = Buffer.alloc(0);
     wires.add(socket);
     socket.on('error', () => {});

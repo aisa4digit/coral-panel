@@ -15,8 +15,8 @@ const hasSite = page => isSite(page) || (page?.type === 'stream' && watchesKick(
 let pager;
 let root;
 
-// ---------- sayfa konumu ----------
-// Konum her karede doğrudan stillere yazılır, arayüz yeniden çizilmez. Akıcılığın temeli budur.
+// ---------- page position ----------
+// The position is written straight to the styles on every frame and the UI is not redrawn. This is what keeps it smooth.
 function place(position) {
   motion.page = position;
   root.querySelectorAll('.page').forEach((section, i) => {
@@ -29,9 +29,9 @@ function place(position) {
     section.style.transform = far < 0.0005 ? '' : kind === 'fade' ? `translate3d(${d * 160}px,0,0)` : `translate3d(${d * 1920}px,0,0)${kind === 'depth' ? ` scale(${1 - near * 0.04})` : ''}`;
     section.style.opacity = kind === 'fade' ? Math.max(0, 1 - near * 1.6) : kind === 'depth' ? 1 - near * 0.4 : 1;
   });
-  // Sayfa kayarken imleç gizlenir ve altından geçen düğmeler yanıp sönmez.
+  // While the page slides, the cursor hides and buttons passing under it do not flicker.
   root.toggleAttribute('data-moving', Boolean(pager) && pager.mode !== 'idle');
-  // Seçili sayfa işareti de parmakla birlikte iki sekme arasında kayar.
+  // The selected page marker also slides between two tabs with the finger.
   const tabs = root.querySelectorAll('.nav .tab');
   const pick = i => tabs[Math.max(0, Math.min(tabs.length - 1, i))];
   const [low, high] = [pick(Math.floor(position)), pick(Math.ceil(position))];
@@ -42,7 +42,7 @@ function place(position) {
 }
 
 // ---------- siteler ----------
-// Beklerken gelen ikinci istek aynı hazırlığı bekler. Bırakma isteği de hazırlık bitmeden uygulanmaz.
+// A second request during the wait shares the same preparation. A release also waits until preparation is done.
 let freezing = null;
 let waiting = 0;
 
@@ -67,7 +67,7 @@ async function unhold() {
   const { page, frozen } = store.state;
   const box = root.querySelector(`section[data-page="${page}"] [data-slot]`)?.getBoundingClientRect();
   window.panel.call('page', page, box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null);
-  // Görüntü, gerçek site ekrana gelene kadar altta kalır. Böylece boşluk yanıp sönmez.
+  // The snapshot stays underneath until the real site appears, so there is no flicker.
   if (frozen) setTimeout(() => { if (!freezing) set({ frozen: null }); }, 150);
 }
 
@@ -80,7 +80,7 @@ async function dragPages(delta) {
   if (store.state.night && !store.state.remote) return;
   if (waiting) { waiting += delta; return; }
   if (!freezing && hasSite(currentPage())) {
-    // Sitenin görüntüsü hazırlanırken gelen hareket birikir, hazır olunca tek seferde uygulanır.
+    // Movement that arrives while the site's snapshot is being prepared is collected and applied at once when ready.
     waiting = delta;
     await hold();
     const sum = waiting;
@@ -94,7 +94,7 @@ async function dragPages(delta) {
 const step = direction => goTo(pager.target + direction);
 
 // ---------- touchpad ----------
-// Hareketin yönü ilk birkaç pikselde kararlaştırılır ve parmak kalkana kadar değişmez.
+// The direction is decided in the first few pixels and does not change until the finger lifts.
 let axis = '';
 let axisTimer;
 let stack = null;
@@ -106,7 +106,7 @@ function wheel(event) {
   let { deltaX: x, deltaY: y } = event;
   const card = event.target.closest?.('.card')?.pager;
   const mode = store.state.config.stackScroll;
-  // Fare tekerleğinin tek çentiği sürükleme değildir, doğrudan bir adım geçirir.
+  // A single notch of a mouse wheel is not a drag. It moves exactly one step.
   if (!axis && !sum.x && !sum.y && y === 0 && Math.abs(x) >= 100 && x % 20 === 0) {
     const now = performance.now();
     if (now - notched < 350) return;
@@ -123,15 +123,15 @@ function wheel(event) {
     if (Math.hypot(sum.x, sum.y) < 10) return;
     ({ x, y } = sum);
     axis = Math.abs(x) > Math.abs(y) * 1.3 ? 'x' : 'y';
-    // İçinde başka içerik olan kartın üstünde yatay hareket önce kartı gezdirir, son içerikten sonra sayfayı geçirir.
+    // Over a card with more contents, horizontal movement goes through the card first and changes the page after the last one.
     stack = !card ? null : axis === 'x' ? (mode !== 'vertical' && card.room(x) ? card : null) : mode !== 'horizontal' ? card : null;
   }
   if (stack) stack.drag(axis === 'x' ? x : y);
   else if (axis === 'x') dragPages(x);
 }
 
-// ---------- yayın ----------
-// Yayın başlayınca içinde sohbet olan ilk kart sohbete döner, bitince ilk içeriğine geri gelir.
+// ---------- stream ----------
+// When the stream starts, the first card that contains chat switches to it. When it ends, the card returns to its first content.
 function followLive(live) {
   const { config, stack: shown } = store.state;
   if (!config.chatOnLive) return;
@@ -139,8 +139,8 @@ function followLive(live) {
   if (card) set({ stack: { ...shown, [card.id]: live ? card.types.indexOf('chat') : 0 } });
 }
 
-// ---------- parçalar ----------
-// Güç modu tasarruftaysa süs animasyonları durur, yalnızca yapılan işi anlatan kısa hareketler kalır.
+// ---------- parts ----------
+// In power saver mode decorative animations stop. Only short movements that explain an action remain.
 function Saving() {
   const { control, config } = useStore('control', 'config');
   const on = config.saverCalm && control?.profile === 'power-saver';
@@ -158,7 +158,7 @@ function Scene() {
   return html`<${Backdrop} kind=${config.background} accent=${config.accent} art=${spotify?.playing ? spotify.color : ''} strength=${config.backgroundStrength} paused=${(night && !remote) || covered} />`;
 }
 
-// İmlecin altında, kartların arkasında gezinen yumuşak ışık
+// A soft light that follows the cursor behind the cards
 function Glow() {
   const { cursorHidden, config, control, remote } = useStore('cursorHidden', 'config', 'control');
   motion.follow = config.pointerLight && !(config.saverCalm && control?.profile === 'power-saver');
@@ -173,10 +173,10 @@ function Toast() {
 
 function Nav({ pages, page }) {
   const { browser, remote } = useStore('browser');
-  return html`<nav class="nav" aria-label="Sayfalar"><i class="mark" aria-hidden="true"></i>${pages.map((p, i) => {
+  return html`<nav class="nav" aria-label="Pages"><i class="mark" aria-hidden="true"></i>${pages.map((p, i) => {
     const running = p.type === 'browser' && browser.open;
-    return html`<div key=${p.id} class=${`tab ${p.id === page ? 'now' : ''}`}><button class="cut" aria-current=${p.id === page ? 'page' : undefined} onClick=${() => goTo(i)}>${p.name}</button>${running && html`<button class="icon quit" aria-label="Tarayıcıyı kapat" onClick=${() => call('browserQuit')}><${Icon} name="close" size=${20} /></button>`}</div>`;
-  })}${remote && html`<button class="there" onClick=${() => call('goto', page)}><${Icon} name="screen" size=${22} />Coral'da göster</button>`}<${Corner} /></nav>`;
+    return html`<div key=${p.id} class=${`tab ${p.id === page ? 'now' : ''}`}><button class="cut" aria-current=${p.id === page ? 'page' : undefined} onClick=${() => goTo(i)}>${p.name}</button>${running && html`<button class="icon quit" aria-label="Close the browser" onClick=${() => call('browserQuit')}><${Icon} name="close" size=${20} /></button>`}</div>`;
+  })}${remote && html`<button class="there" onClick=${() => call('goto', page)}><${Icon} name="screen" size=${22} />Show on Coral</button>`}<${Corner} /></nav>`;
 }
 
 function App() {
@@ -197,7 +197,7 @@ function App() {
     onTarget: next => set({ page: visiblePages(store.state.config)[next].id }),
     onSettle: () => { if (!store.state.menu) unhold(); },
   });
-  // Sayfa eklenir, silinir ya da sırası değişirse açık sayfa yerinde kalır.
+  // When a page is added, deleted or moved, the open page stays in place.
   useLayoutEffect(() => {
     root = holder.current;
     if (state.page !== page.id) set({ page: page.id });
@@ -220,7 +220,7 @@ function App() {
     followLive(live);
   }, [live]);
 
-  // Komşu sayfalar önceden hazırlanır, böylece kaydırmanın ilk karesi takılmaz.
+  // Neighboring pages are prepared in advance so that the first frame of a swipe does not stutter.
   useEffect(() => {
     const timer = setTimeout(() => setSeen(old => ({ ...old, ...Object.fromEntries(pages.slice(Math.max(0, index - 1), index + 2).map(p => [p.id, true])) })), 450);
     return () => clearTimeout(timer);
@@ -232,7 +232,7 @@ function App() {
     if (!remote) window.panel.call('menu', Boolean(menu));
     if (menu) { if (hasSite(page)) hold(); } else if (pager.mode === 'idle') unhold();
   }, [menu]);
-  // Uzaktan yönetirken açılan site sayfası Coral'ın ekranına da getirilir, görüntü oradan alınır.
+  // A site page opened remotely is also opened on Coral's screen, because the picture comes from there.
   useEffect(() => { if (remote && isSite(page)) call('goto', page.id); }, [page.id]);
 
   return html`<div ref=${holder} class=${`screen ${cursorHidden && !remote ? 'no-cursor' : ''} ${config.background === 'none' ? 'plain' : `bg-${config.background}`}`} onWheel=${wheel}>
@@ -252,7 +252,7 @@ window.addEventListener('keydown', event => {
   if (event.key === 'ArrowLeft') step(-1);
 });
 
-// Işık imleci hafif gecikmeyle izler. Yalnızca yer değiştirir, hiçbir şey yeniden boyanmaz.
+// The light follows the cursor with a slight delay. It only moves, nothing is repainted.
 const glow = { x: 960, y: 540, toX: 960, toY: 540, frame: 0 };
 function followPointer() {
   glow.x += (glow.toX - glow.x) * 0.14;
@@ -265,7 +265,7 @@ function followPointer() {
   glow.frame = left > 0.6 ? requestAnimationFrame(followPointer) : 0;
 }
 
-// Yayın görüntüsü açılıp kapanınca ya da yeri değişince site katmanı yeniden yerleşir.
+// The site layer is placed again when the stream picture opens, closes or moves.
 window.addEventListener('slot', () => { if (pager?.mode === 'idle' && !store.state.menu) unhold(); });
 
 let scale = 1;
@@ -278,7 +278,7 @@ window.addEventListener('pointermove', event => {
   if (motion.follow && !glow.frame) glow.frame = requestAnimationFrame(followPointer);
 }, { passive: true });
 
-// Başka bilgisayarın penceresinde panel, pencereye sığacak şekilde küçülür.
+// In a window on another computer, the panel shrinks to fit the window.
 function fit() {
   scale = Math.min(innerWidth / 1920, innerHeight / 1080);
   document.documentElement.style.setProperty('--fit', scale);
@@ -293,7 +293,7 @@ window.panel.onEvent((name, value) => {
   if (name === 'page') {
     const target = store.state.config.pages.find(p => p.type === value);
     if (target && !target.hidden) set({ goto: target.id });
-    else if (target) toast(`${target.name} sayfası gizli. Ayarlar'dan gösterebilirsin.`);
+    else if (target) toast(`${target.name} is hidden. You can show it in Settings.`);
   }
 });
 if (store.state.remote) {

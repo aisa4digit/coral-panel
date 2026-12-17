@@ -4,7 +4,13 @@ Turns a spare Debian laptop into an always-on, full-screen home dashboard that y
 
 It shows a clock, weather, Spotify, GitHub, a calendar, notes, server status and live stream chat. It also includes a tabbed browser, OBS control and a lock screen. It is an [Electron](https://www.electronjs.org/) app with a small Preact-style UI and no front-end build step.
 
-> The interface, code comments and script messages are in Turkish. "Coral" is the laptop's name in this project.
+> "Coral" is the laptop's name in this project.
+
+![Home page with a clock, weather, Spotify, GitHub, a calendar and server status](docs/home.png)
+
+![Settings page with the card layout editor](docs/settings.png)
+
+The screenshots use the built-in sample data.
 
 ## Contents
 
@@ -36,23 +42,27 @@ npm run demo
 
 ## Install on the laptop
 
-**Requirements:** Debian 13 with GNOME and GDM, an x64 CPU, and a user account named `coral`. For another user name, change `KULLANICI` in `panel/linux/kur.sh` and the `coral@` login in `panel/windows/uzaktan.ps1`.
+**Requirements:** Debian 13 with GNOME and GDM, an x64 CPU, and a user account named `coral`. For another user name, change `PANEL_USER` in `panel/linux/install.sh` and the `coral@` login in `panel/windows/remote.ps1`.
 
 1. Run `npm run build` and copy `panel/dist/coral-panel.tar.gz` to the laptop.
 2. On the laptop, unpack and install it:
 
    ```sh
    tar -xzf coral-panel.tar.gz
-   sudo bash coral-panel/linux/kur.sh
+   sudo bash coral-panel/linux/install.sh
    ```
 
 3. Choose whether to enable automatic login when the script asks, then reboot.
 
-The installer adds a few packages, registers a Coral Panel session and makes it the default for that user. To undo this, run the same script with `--kaldir` ("remove"). Your panel settings are kept.
+The installer adds a few packages, registers a Coral Panel session and makes it the default for that user. To undo this, run the same script with `--remove`. Your panel settings are kept.
 
 Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> to leave the panel and return to the login screen.
 
 **Updating:** if only the panel code (`main/` or `ui/`) changed, replace the files in `~/.local/share/coral-panel/app` and close the panel. It restarts by itself, and `sudo` is not needed. For Electron or `linux/` changes, run the installer again.
+
+### Enable pointer settings
+
+Pointer speed and tap settings are written to the window manager's settings file. The installer sets this up. On an older installation, run `sudo bash linux/pointer.sh` once from the unpacked package.
 
 ## Control it from Windows
 
@@ -72,7 +82,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> to leave the panel and
 
 ## Connect your accounts
 
-Everything is optional and is set up in the panel under **Ayarlar** (Settings).
+Everything is optional and is set up in the panel under **Settings**.
 
 | Service | What you need |
 | --- | --- |
@@ -92,7 +102,7 @@ For OBS, enable **Tools > WebSocket Server Settings** and allow TCP port 4455 th
 | --- | --- |
 | `~/.config/coral-panel/config.json` | Layout and preferences |
 | `~/.config/coral-panel/secrets.json` | Account tokens, in **plain text**, readable only by the panel's user |
-| `~/.config/coral-panel/uzaktan.key` | Key for remote control |
+| `~/.config/coral-panel/remote.key` | Key for remote control |
 | `~/.local/share/coral-panel/app` | Panel code |
 | `/opt/coral-panel` | Electron and session files |
 
@@ -123,6 +133,7 @@ The main process owns all state. It sends changes to the UI, and the UI sends re
 | `panel/windows/` | Remote control script for Windows |
 | `panel/test/` | Unit test, UI test, performance test and a fake OBS server |
 | `panel/scripts/` | Packaging |
+| `docs/` | Screenshots for this README |
 | `server/` | Optional home server scripts |
 
 ## Server scripts
@@ -131,20 +142,20 @@ These scripts are separate from the panel. They were written for one specific Do
 
 | Script | What it does |
 | --- | --- |
-| `immich-kur.sh` | Installs Immich, then **removes the Nextcloud containers**. Nextcloud data volumes are kept |
-| `nextcloud-yayinla.sh` | Publishes Nextcloud through a Cloudflare Tunnel, without opening router ports |
-| `kaldir-servisler.sh` | Removes RustDesk, Chromium, Uptime Kuma and Cockpit, and archives their data |
+| `install-immich.sh` | Installs Immich, then **removes the Nextcloud containers**. Nextcloud data volumes are kept |
+| `publish-nextcloud.sh` | Publishes Nextcloud through a Cloudflare Tunnel, without opening router ports |
+| `remove-services.sh` | Removes RustDesk, Chromium, Uptime Kuma and Cockpit, and archives their data |
 
-**Permanent deletion:** `immich-kur.sh --nextcloud-verisini-sil` and `kaldir-servisler.sh --verileri-sil` erase the kept data after asking for confirmation.
+**Permanent deletion:** `install-immich.sh --delete-nextcloud-data` and `remove-services.sh --delete-data` erase the kept data after asking for confirmation.
 
 Two values depend on your network:
 
 ```sh
-sudo EV_AGI=192.168.1.0/24 bash server/immich-kur.sh
-sudo ALAN=cloud.example.com bash server/nextcloud-yayinla.sh
+sudo HOME_NETWORK=192.168.1.0/24 bash server/install-immich.sh
+sudo DOMAIN=cloud.example.com bash server/publish-nextcloud.sh
 ```
 
-`EV_AGI` is the home network allowed to reach Immich. `ALAN` is your own domain. The second script only prepares the tunnel. Run it again with `--ac` to go online, `--kapat` to stop or `--durum` to see the status.
+`HOME_NETWORK` is the home network allowed to reach Immich. `DOMAIN` is your own domain. The second script only prepares the tunnel. Run it again with `--open` to go online, `--close` to stop or `--status` to see the status.
 
 ## Guide for contributors and AI agents
 
@@ -166,10 +177,8 @@ sudo ALAN=cloud.example.com bash server/nextcloud-yayinla.sh
 - Run system commands with an argument list, never through a shell string.
 - Never send secret values to the UI. It only learns whether an account is linked.
 - If an action must not be available remotely, add it to `LOCAL_ONLY` in `panel/main/main.js`.
-- Write interface text in Turkish, like the rest of the interface.
+- Write interface text, comments and messages in English.
 - Keep shell scripts on LF line endings. `.gitattributes` enforces this.
 - Do not commit tokens, addresses, host names or personal data. Use `example.com` in samples.
 
 **Before you finish:** run `npm test` in `panel/`. Run `npm run smoke` after UI changes, but only where opening a window is acceptable.
-
-**Turkish names in the code:** `kur` install, `kaldir` remove, `uzaktan` remote, `oturum` session, `fare` mouse, `yayinla` publish, `durum` status, `ac` open, `kapat` close.

@@ -1,5 +1,5 @@
 'use strict';
-// Ayarlar tek bir JSON dosyasında durur. Gizli anahtarlar ayrı dosyadadır ve arayüze hiç gönderilmez.
+// Settings live in a single JSON file. Secrets are in a separate file and are never sent to the UI.
 const fs = require('node:fs');
 const path = require('node:path');
 const { CARD_OPTIONS, LOCK_OPTIONS, readOptions, slimOptions } = require('../ui/options.mjs');
@@ -55,11 +55,11 @@ const DEFAULTS = {
   notes: '',
   favorites: ['example.com', 'github.com', 'youtube.com', 'twitch.tv', 'mail.google.com', 'discord.com', 'reddit.com', 'wikipedia.org'],
   services: [
-    { id: 'nextcloud', name: 'Nextcloud', note: 'Dosyalar ve fotoğraflar', kind: 'http', target: 'http://127.0.0.1:8080/status.php' },
+    { id: 'nextcloud', name: 'Nextcloud', note: 'Files and photos', kind: 'http', target: 'http://127.0.0.1:8080/status.php' },
   ],
   pages: [
     {
-      id: 'home', type: 'grid', name: 'Ana sayfa', hidden: false, url: '',
+      id: 'home', type: 'grid', name: 'Home', hidden: false, url: '',
       cards: [
         card('clock', ['clock'], 0, 0, 7, 8),
         card('system', ['system'], 0, 8, 4, 4),
@@ -69,10 +69,10 @@ const DEFAULTS = {
       ],
     },
     { id: 'github', type: 'github', name: 'GitHub', hidden: false, url: '', cards: [] },
-    { id: 'stream', type: 'stream', name: 'Yayın', hidden: false, url: '', cards: [] },
-    { id: 'browser', type: 'browser', name: 'Tarayıcı', hidden: false, url: '', cards: [] },
-    { id: 'server', type: 'server', name: 'Sunucu', hidden: false, url: '', cards: [] },
-    { id: 'settings', type: 'settings', name: 'Ayarlar', hidden: false, url: '', cards: [] },
+    { id: 'stream', type: 'stream', name: 'Stream', hidden: false, url: '', cards: [] },
+    { id: 'browser', type: 'browser', name: 'Browser', hidden: false, url: '', cards: [] },
+    { id: 'server', type: 'server', name: 'Server', hidden: false, url: '', cards: [] },
+    { id: 'settings', type: 'settings', name: 'Settings', hidden: false, url: '', cards: [] },
   ],
 };
 
@@ -83,7 +83,7 @@ const real = (v, min, max, fallback) => (Number.isFinite(v) && v >= min && v <= 
 const bool = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
 const ident = v => (typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v) ? v : null);
 
-// Yalnızca http ve https adreslerini kabul eder. Şema yoksa https ekler.
+// Accepts only http and https addresses. Adds https when the scheme is missing.
 function webUrl(value) {
   const raw = text(value, 2000).replace(/^webcal:/i, 'https:');
   if (!raw) return '';
@@ -108,7 +108,7 @@ function cleanCards(value) {
     const w = int(item.w, 2, COLS, 4);
     const h = int(item.h, 2, ROWS, 4);
     const entry = { id, types, w, h, x: int(item.x, 0, COLS - w, 0), y: int(item.y, 0, ROWS - h, 0) };
-    // Kartın ve içindeki her içeriğin görünüm ayarları yalnızca değiştirildiyse yazılır.
+    // Appearance options of a card and its contents are written only when they were changed.
     if (CARD_LOOKS.includes(item.look) && item.look !== 'glass') entry.look = item.look;
     const scale = int(item.scale, 70, 140, 100);
     if (scale !== 100) entry.scale = scale;
@@ -140,14 +140,14 @@ function cleanPages(value) {
     ids.add(id);
     singles.add(item.type);
     out.push({
-      id, type: item.type, name: text(item.name, 24) || 'Sayfa', url,
+      id, type: item.type, name: text(item.name, 24) || 'Page', url,
       hidden: item.type === 'settings' ? false : bool(item.hidden, false),
       cards: item.type === 'grid' ? cleanCards(item.cards) : [],
     });
   }
-  // Ayarlar sayfası olmadan panelden geri dönüş kalmaz.
+  // Without a settings page there would be no way back from the panel.
   if (!out.some(p => p.type === 'settings')) out.push(structuredClone(DEFAULTS.pages.at(-1)));
-  // En az bir içerik sayfası görünür kalmalı.
+  // At least one content page must stay visible.
   if (!out.some(p => p.type !== 'settings' && !p.hidden)) {
     const first = out.find(p => p.type !== 'settings');
     if (first) first.hidden = false;
@@ -221,7 +221,7 @@ function clean(input) {
   };
 }
 
-// Yarım yazılmış dosya bırakmamak için önce geçici dosyaya yazar, sonra yerine taşır.
+// Writes to a temporary file first and then moves it, so that no half-written file is left behind.
 function writeAtomic(file, data, mode) {
   const temp = `${file}.tmp`;
   fs.writeFileSync(temp, data, { mode });
@@ -234,7 +234,7 @@ function readJson(file) {
     try {
       return JSON.parse(fs.readFileSync(candidate, 'utf8'));
     } catch (error) {
-      if (error.code !== 'ENOENT') console.error(`[ayar] ${path.basename(candidate)} okunamadı: ${error.message}`);
+      if (error.code !== 'ENOENT') console.error(`[config] ${path.basename(candidate)} could not be read: ${error.message}`);
     }
   }
   return null;
@@ -271,7 +271,7 @@ class Secrets {
   }
 
   set(key, value) {
-    if (!SECRET_KEYS.includes(key)) throw new Error('Bilinmeyen anahtar');
+    if (!SECRET_KEYS.includes(key)) throw new Error('Unknown key');
     const next = text(value, 600);
     if (next) this.data[key] = next;
     else delete this.data[key];

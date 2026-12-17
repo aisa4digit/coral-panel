@@ -1,18 +1,18 @@
 'use strict';
-// Sistem bilgisi, ses çıkışları ve fare ayarları. Pencere yöneticisinin ayar dosyası buradan yazılır.
+// System information, sound outputs and pointer settings. The window manager's settings file is written here.
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 
-// Ses çıkışlarının uzun donanım adları kısaltılır.
+// Shortens the long hardware names of sound outputs.
 function sinkName(raw) {
   const name = raw.replace(/^.*Audio Controller\s+/, '').trim();
   const screen = /^HDMI \/ DisplayPort (\d+) Output$/.exec(name);
   if (screen) return `HDMI ${screen[1]}`;
-  return /^Speaker\b/.test(name) ? 'Hoparlör' : /^Headphones?\b/.test(name) ? 'Kulaklık' : name;
+  return /^Speaker\b/.test(name) ? 'Speaker' : /^Headphones?\b/.test(name) ? 'Headphones' : name;
 }
 
-// wpctl status çıktısındaki ilk "Sinks" bölümü ses çıkışlarıdır, ikincisi görüntüye aittir.
+// The first "Sinks" section of wpctl status holds sound outputs, the second one belongs to video.
 function parseSinks(text) {
   const out = [];
   let inside = false;
@@ -28,7 +28,7 @@ function parseSinks(text) {
 
 const yesNo = on => (on ? 'yes' : 'no');
 
-// Dosyanın yalnızca <libinput> bölümü değişir, tuşlar ve diğer ayarlar olduğu gibi kalır.
+// Only the <libinput> section of the file changes. Keys and other settings stay as they are.
 function pointerXml(xml, p) {
   const speed = (p.speed / 10).toFixed(1);
   const common = `<pointerSpeed>${speed}</pointerSpeed><accelProfile>${p.accel ? 'adaptive' : 'flat'}</accelProfile><leftHanded>${yesNo(p.left)}</leftHanded><scrollFactor>${(p.scroll / 10).toFixed(1)}</scrollFactor>`;
@@ -42,7 +42,7 @@ function pointerXml(xml, p) {
 
 const RC = path.join(path.dirname(process.execPath), 'linux', 'labwc', 'rc.xml');
 
-// Dosya yöneticiye aitse fare hızı gibi ayarlar yazılamaz, arayüz bunu bilir ve söyler.
+// If the file belongs to the administrator, settings such as pointer speed cannot be written. The UI knows this and says so.
 async function pointerReady() {
   if (process.platform !== 'linux') return false;
   try { await fs.access(RC, fs.constants.W_OK); return true; } catch { return false; }
