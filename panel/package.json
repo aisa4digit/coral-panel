@@ -3,7 +3,7 @@
   "productName": "Coral Panel",
   "version": "0.1.0",
   "private": true,
-  "license": "Unlicense",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Always-on home panel for a laptop screen",
   "main": "main/main.js",
   "type": "commonjs",

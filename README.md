@@ -186,4 +186,6 @@ sudo DOMAIN=cloud.example.com bash server/publish-nextcloud.sh
 
 ## License
 
-Public domain under [the Unlicense](LICENSE). Use, copy, change, sell or share it in any way, with or without credit. The dependencies installed by `npm ci`, such as Electron and the Inter font, keep their own licenses.
+[PolyForm Noncommercial 1.0.0](LICENSE). You may use, copy, change and share this project for any noncommercial purpose, such as personal use, study, hobby projects, or use by a school or charity. You may not sell it or use it for commercial purposes. If you share it, include the license or its link.
+
+The dependencies installed by `npm ci`, such as Electron and the Inter font, keep their own licenses.
